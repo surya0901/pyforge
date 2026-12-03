@@ -2,11 +2,12 @@ import { CheckCircle2, ExternalLink, Mail, Plus, RefreshCw, Trash2 } from 'lucid
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIMITS, PERSONAL, TRACKS } from '../data/strategy';
 import {
-  funnel, importFromTracker, perCompany, portal, removeApp, setStatus, subscribe, syncFromCloud, upsert, weekly,
+  funnel, importFromTracker, normCompany, perCompany, portal, removeApp, setStatus, subscribe, syncFromCloud, upsert, weekly,
   STATUS_LABEL, STATUSES, type Application, type AppStatus, type FeedLite,
 } from '../lib/applications';
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
+import { mismatch, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 
 export const FEED_URL = /github\.io$/.test(location.hostname)
@@ -16,7 +17,7 @@ const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
-interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string }
+interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -76,7 +77,7 @@ export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
 
 export default function JobPortal() {
   const data = usePortal();
-  const [tab, setTab] = useState<'apps' | 'openings' | 'strategy'>('apps');
+  const [tab, setTab] = useState<'apps' | 'openings' | 'skips' | 'strategy'>('apps');
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
   const [hasMail, setHasMail] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -140,12 +141,13 @@ export default function JobPortal() {
       </div>
 
       <div className="mb-4 flex gap-1 border-b border-zinc-800">
-        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['strategy', 'Strategy']] as const).map(([k, label]) => (
+        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['skips', 'Skip pile'], ['strategy', 'Strategy']] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-violet-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
         ))}
       </div>
       {tab === 'apps' && <Applications apps={Object.values(data.apps)} />}
       {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} />}
+      {tab === 'skips' && <SkipPile feed={feed} />}
       {tab === 'strategy' && <Strategy apps={Object.values(data.apps)} />}
     </div>
   );
@@ -229,57 +231,163 @@ function AddForm({ form, setForm, add }: { form: { company: string; title: strin
   );
 }
 
+const postedLabel = (j: FeedJob) => {
+  const iso = j.postedKnown ? j.posted : j.found ?? j.posted;
+  if (!iso) return '';
+  const d = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000));
+  const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${j.postedKnown ? 'Posted' : 'Found'} ${when}`;
+};
+
+function JobRow({ j, done, onApplied, onSkip, note }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <li className="px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <span className="font-medium text-zinc-100">{j.company}</span>
+          {j.isNJ && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">NJ</span>}
+          {j.tier !== 'other' && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">{j.tier === 'target' ? 'your list' : 'big company'}</span>}
+          {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
+          {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on the big lists</span>}
+          {note && <span className="ml-2 text-[11px] text-amber-300">{note}</span>}
+          <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
+          <span className="block text-xs text-zinc-500">{postedLabel(j)}</span>
+        </div>
+        <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
+        {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
+          <>
+            <button onClick={onApplied} className="rounded-md bg-violet-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-violet-700">Applied</button>
+            <button onClick={() => setAsking(!asking)} className="text-sm text-zinc-500 hover:text-zinc-300">Skip</button>
+          </>
+        )}
+      </div>
+      {asking && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <span className="text-xs text-zinc-500">Why?</span>
+          {(Object.keys(SKIP_LABEL) as SkipReason[]).map((r) => <button key={r} onClick={() => { onSkip(r); setAsking(false); }} className="rounded-full border border-zinc-700 px-2 py-0.5 text-xs text-zinc-300 hover:border-zinc-500">{SKIP_LABEL[r]}</button>)}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
-  const [scope, setScope] = useState<'all' | 'nj' | 'big'>('all');
+  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen'>('all');
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [, bump] = useState(0);
+  const skips = skipPile();
+  const paused = pausedCompanies();
   const applied = useMemo(() => new Set(apps.map((a) => a.jobId).filter(Boolean)), [apps]);
-  const counts = useMemo(() => new Map(perCompany(apps).map((c) => [c.company.toLowerCase(), c])), [apps]);
+  const counts = useMemo(() => new Map(perCompany(apps).map((c) => [normCompany(c.company), c])), [apps]);
   if (!feed) return <p className="text-sm text-zinc-500">Loading openings…</p>;
-  const list = feed
-    .filter((j) => (j.jobType ?? 'full_time') === kind)
-    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : j.tier !== 'other'))
-    .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
-    .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()))
-    .slice(0, 150);
   const mark = (j: FeedJob) => {
     upsert({ company: j.company, title: j.title, status: 'applied', source: 'pyforge', jobId: j.id, url: j.url, location: j.location, jobType: j.jobType ?? 'full_time', isNJ: j.isNJ });
     trackerMarkApplied(j.id);
   };
+  const skip = (j: FeedJob, r: SkipReason) => {
+    skipJob(j.id, { reason: r, company: j.company, title: j.title, url: j.url });
+    if (r === 'company_limit') pauseCompany(j.company, true);
+    bump((x) => x + 1);
+  };
+  const usable = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title));
+  // Other open roles at companies you've already applied to.
+  const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
+  const atYourCompanies = usable.filter((j) => appliedCos.has(normCompany(j.company))).slice(0, 12);
+  const filtered = usable
+    .filter((j) => (j.jobType ?? 'full_time') === kind)
+    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : j.onLists === false))
+    .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
+    .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
+  // At most 2 per company in the list; the rest fold under "+N more".
+  const byCo = new Map<string, FeedJob[]>();
+  for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
+  const rows: (FeedJob | { more: string; company: string; n: number })[] = [];
+  const seen = new Set<string>();
+  for (const j of filtered) {
+    const k = normCompany(j.company);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const all = byCo.get(k)!;
+    const show = expanded[k] ? all : all.slice(0, 2);
+    rows.push(...show);
+    if (all.length > show.length) rows.push({ more: k, company: j.company, n: all.length - show.length });
+    if (rows.length > 160) break;
+  }
   const sel = 'rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-200';
+  const coNote = (j: FeedJob) => { const c = counts.get(normCompany(j.company)); return c && c.last30 >= 1 ? `you applied here ${c.last30}x this month` : undefined; };
   return (
     <div>
+      {atYourCompanies.length > 0 && (
+        <Card className="mb-4 p-0">
+          <h3 className="px-4 pt-3 text-sm font-semibold text-zinc-100">More open roles at companies you applied to</h3>
+          <p className="px-4 text-xs text-zinc-500">Only apply to a second role if it is a genuinely different fit. New ones at these companies also trigger your alerts.</p>
+          <ul className="mt-1 divide-y divide-zinc-800">{atYourCompanies.map((j) => <JobRow key={j.id} j={j} done={false} onApplied={() => mark(j)} onSkip={(r) => skip(j, r)} note={coNote(j)} />)}</ul>
+        </Card>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{feed.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
+          <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
         ))}
-        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All companies (NJ and big first)</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
+        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All (NJ and big companies first)</option><option value="unseen">Not on the big lists (less competition)</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
         <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical roles</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
       </div>
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-        {list.map((j) => {
-          const c = counts.get(j.company.toLowerCase());
-          const done = applied.has(j.id);
-          return (
-            <li key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-              <div className="min-w-0 flex-1">
-                <span className="font-medium text-zinc-100">{j.company}</span>
-                {j.isNJ && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">NJ</span>}
-                {j.tier !== 'other' && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">{j.tier === 'target' ? 'your list' : 'big company'}</span>}
-                {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
-                {c && c.last30 >= 2 && <span className="ml-2 text-[11px] text-amber-300">{c.last30} applied here this month</span>}
-                <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
-              </div>
-              <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
-              {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : <button onClick={() => mark(j)} className="rounded-md bg-violet-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-violet-700">Applied</button>}
-            </li>
-          );
-        })}
-        {!list.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
+        {rows.map((r) => 'more' in r ? (
+          <li key={`more-${r.more}`} className="px-4 py-1.5"><button className="text-xs text-violet-300 hover:underline" onClick={() => setExpanded({ ...expanded, [r.more]: true })}>+{r.n} more at {r.company}</button></li>
+        ) : <JobRow key={r.id} j={r} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={coNote(r)} />)}
+        {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
-      <p className="mt-2 text-xs text-zinc-500">Showing up to 150, New Jersey and big companies first, then newest. The full list with every filter is in the <a className="link" href={TRACKER} target="_blank" rel="noreferrer">job tracker</a>.</p>
+      <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. We can't see LinkedIn or Handshake, so treat it as a strong hint, not a guarantee. Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
+    </div>
+  );
+}
+
+function SkipPile({ feed }: { feed: FeedJob[] | null }) {
+  const [, bump] = useState(0);
+  const pile = skipPile();
+  const paused = pausedCompanies();
+  const suggested = (feed ?? []).filter((j) => !pile[j.id] && mismatch(j.title));
+  const restore = (id: string) => { unskip(id); bump((x) => x + 1); };
+  const [showSuggested, setShowSuggested] = useState(false);
+  return (
+    <div className="space-y-5">
+      <Card className="p-5">
+        <h3 className="font-semibold text-zinc-100">Skipped by you <span className="tnum text-sm font-normal text-zinc-500">{Object.keys(pile).length}</span></h3>
+        {!Object.keys(pile).length ? <p className="mt-1 text-sm text-zinc-500">Nothing yet. Use Skip on a role and pick a reason.</p> : (
+          <ul className="mt-2 divide-y divide-zinc-800">
+            {Object.entries(pile).sort((a, b) => b[1].at.localeCompare(a[1].at)).map(([id, s]) => (
+              <li key={id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <span className="font-medium text-zinc-200">{s.company}</span><span className="min-w-0 flex-1 truncate text-zinc-400">{s.title}</span>
+                <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-xs text-zinc-400">{SKIP_LABEL[s.reason]}</span>
+                <button onClick={() => restore(id)} className="text-xs text-violet-300 hover:underline">Restore</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      {Object.keys(paused).length > 0 && (
+        <Card className="p-5">
+          <h3 className="font-semibold text-zinc-100">Paused companies</h3>
+          <p className="text-sm text-zinc-500">Their roles are hidden from Openings and Today, for companies that limit how often you can apply.</p>
+          <ul className="mt-2 flex flex-wrap gap-2">{Object.keys(paused).map((c) => <li key={c}><button onClick={() => { pauseCompany(c, false); bump((x) => x + 1); }} className="rounded-full border border-zinc-700 px-2.5 py-1 text-sm capitalize text-zinc-300 hover:border-zinc-500">{c} · resume</button></li>)}</ul>
+        </Card>
+      )}
+      <Card className="p-5">
+        <div className="flex items-baseline justify-between"><h3 className="font-semibold text-zinc-100">Suggested skips <span className="tnum text-sm font-normal text-zinc-500">{suggested.length}</span></h3><button onClick={() => setShowSuggested(!showSuggested)} className="text-sm text-violet-300 hover:underline">{showSuggested ? 'Hide' : 'Show'}</button></div>
+        <p className="text-sm text-zinc-500">The title asks for something outside your stack, so these are kept out of Openings. If one fits anyway, open it from here.</p>
+        {showSuggested && <ul className="mt-2 divide-y divide-zinc-800">{suggested.slice(0, 200).map((j) => (
+          <li key={j.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <span className="font-medium text-zinc-200">{j.company}</span><span className="min-w-0 flex-1 truncate text-zinc-400">{j.title}</span>
+            <span className="text-xs text-amber-300">{mismatch(j.title)}</span>
+            <a className="link text-xs" href={j.url} target="_blank" rel="noreferrer">Open</a>
+          </li>
+        ))}</ul>}
+      </Card>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { finderAnswers, finderSessionNow, finderSessionsDone } from './PatternDr
 import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
 import { portal, removeApp, upsert as recordApplication } from '../lib/applications';
+import { mismatch, pausedCompanies, skipJob } from '../lib/skips';
 import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
@@ -171,6 +172,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     for (const j of feed ?? []) {
       if ((j.jobType ?? 'full_time') !== kind) continue;
       if (appliedEver[j.id] || skipped[j.id]) continue;
+      if (mismatch(j.title) || pausedCompanies()[j.company.toLowerCase()]) continue; // outside your stack, or a paused company
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;
       perCo[j.company] = (perCo[j.company] ?? 0) + 1;
       out.push(j);
@@ -188,7 +190,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     setFromTracker(trackerApplied());
     save({ ...state, applied: [...state.applied, j.id] });
   };
-  const skip = (j: FeedJob) => { const s = { ...skipped, [j.id]: true as const }; setSkipped(s); setLocal('pyforge.skippedJobs', s); };
+  const skip = (j: FeedJob) => { const s = { ...skipped, [j.id]: true as const }; setSkipped(s); skipJob(j.id, { reason: 'not_interested', company: j.company, title: j.title, url: j.url }); };
   const undoLast = () => {
     const last = state.applied[state.applied.length - 1];
     if (!last) return;
