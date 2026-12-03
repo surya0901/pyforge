@@ -25,7 +25,7 @@ import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } f
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
 interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
-interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string }
+interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string; baseline?: string[]; baselineUntil?: number }
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const APP_GOAL = 10;
@@ -68,6 +68,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
 
   // Lock today's NeetCode picks and lesson at the start of the day so the list doesn't shift as you solve.
   const picks = useMemo(() => state.picks ?? nextProblems(solved, 2).map((p) => p.slug), [state.picks]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Today's lesson is the pattern behind today's problems (first one you haven't learned), so learning and solving line up.
   const lessonId = useMemo(() => {
     if (state.lesson) return state.lesson;
@@ -77,6 +78,22 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     return fromPicks ?? rows.find((r) => !r.cov.learned)?.lesson.id ?? LESSONS[0].id;
   }, [state.lesson]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!state.picks || !state.lesson) save({ ...state, picks, lesson: lessonId }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What was already solved before today. Your NeetCode progress loads from your account a few
+  // seconds after the page opens, so for the first 20 seconds of the day's first visit anything
+  // that arrives counts as old work, and a pick that turns out to be already solved is swapped
+  // for the next unsolved problem. Only problems solved after that count toward today.
+  useEffect(() => {
+    setState((cur) => {
+      const until = cur.baselineUntil ?? Date.now() + 20000;
+      if (Date.now() > until) return cur;
+      const base = [...new Set([...(cur.baseline ?? []), ...solved])];
+      const next: DayState = { ...cur, baseline: base, baselineUntil: until };
+      if ((cur.picks ?? []).some((sl) => base.includes(sl))) next.picks = nextProblems(new Set(base), 2).map((p) => p.slug);
+      setLocal(key, next);
+      return next;
+    });
+  }, [solved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadFeed().then((d) => (d ? setFeed(d.jobs) : setFeedError(true)));
@@ -106,7 +123,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   // A problem counts as done once it passes here or shows as solved on NeetCode (the sync can lag up to an hour).
   const bpStatus = getStatus();
   const passedHere = (slug: string) => { const b = BLUEPRINTS.find((x) => x.nc === slug); const st = b && bpStatus[b.id]; return !!st && Math.max(st.guided ?? 0, st.blind ?? 0) >= start.getTime(); };
-  const probDone = (slug: string) => solved.has(slug) || passedHere(slug);
+  const before = new Set(state.baseline ?? []);
+  const probDone = (slug: string) => passedHere(slug) || (solved.has(slug) && !before.has(slug));
   const ncDone = pickProbs.filter((p) => probDone(p.slug)).length;
   const nextPick = pickProbs.find((p) => !probDone(p.slug));
   const nextBp = nextPick && BLUEPRINTS.find((b) => b.nc === nextPick.slug);
