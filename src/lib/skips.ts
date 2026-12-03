@@ -54,3 +54,6 @@ export function mismatch(title: string): string | null {
   for (const [re, why] of MISMATCH) if (re.test(title)) return why;
   return null;
 }
+
+// Roles above new grad level (II, III, 5, senior...) don't belong in an early career list.
+export const tooSenior = (t: string) => /\b(senior|sr\.?|staff|principal|lead|manager|director|vice president)\b|\b(II|III|IV|V)\b|\s[2-9](?=\s|$|[,(-])/i.test(t) && !/\bintern/i.test(t);

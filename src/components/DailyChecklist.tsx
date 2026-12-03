@@ -18,7 +18,7 @@ import { finderAnswers, finderSessionNow, finderSessionsDone } from './PatternDr
 import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
 import { portal, removeApp, upsert as recordApplication } from '../lib/applications';
-import { mismatch, pausedCompanies, skipJob } from '../lib/skips';
+import { mismatch, tooSenior, pausedCompanies, skipJob } from '../lib/skips';
 import { loadFeed } from '../lib/feed';
 import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
@@ -170,7 +170,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     for (const j of feed ?? []) {
       if ((j.jobType ?? 'full_time') !== kind) continue;
       if (appliedEver[j.id] || skipped[j.id]) continue;
-      if (mismatch(j.title) || pausedCompanies()[j.company.toLowerCase()]) continue; // outside your stack, or a paused company
+      if (mismatch(j.title) || tooSenior(j.title) || pausedCompanies()[j.company.toLowerCase()]) continue; // outside your stack, or a paused company
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;
       perCo[j.company] = (perCo[j.company] ?? 0) + 1;
       out.push(j);

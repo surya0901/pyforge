@@ -8,7 +8,7 @@ import {
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
 import { loadFeed } from '../lib/feed';
-import { mismatch, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
+import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
@@ -237,10 +237,10 @@ const postedLabel = (j: FeedJob) => {
   return `${j.postedKnown ? 'Posted' : 'Found'} ${when}`;
 };
 
-function JobRow({ j, done, onApplied, onSkip, note }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string }) {
+function JobRow({ j, done, onApplied, onSkip, note, anchor }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string }) {
   const [asking, setAsking] = useState(false);
   return (
-    <li className="px-4 py-2.5">
+    <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <span className="font-medium text-zinc-100">{j.company}</span>
@@ -271,9 +271,12 @@ function JobRow({ j, done, onApplied, onSkip, note }: { j: FeedJob; done: boolea
   );
 }
 
+const dateOf = (j: FeedJob) => Date.parse(j.posted ?? j.found ?? '') || 0;
+
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
-  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent'>('all');
+  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent' | 'mine'>('all');
+  const [sort, setSort] = useState<'new' | 'priority'>('new');
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -292,19 +295,25 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     if (r === 'company_limit') pauseCompany(j.company, true);
     bump((x) => x + 1);
   };
-  const usable = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title));
-  // Other open roles at companies you've already applied to.
+  const usable = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
-  const atYourCompanies = usable.filter((j) => appliedCos.has(normCompany(j.company))).slice(0, 12);
   const filtered = usable
     .filter((j) => (j.jobType ?? 'full_time') === kind)
-    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : scope === 'agent' ? j.agent : j.onLists === false))
+    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : scope === 'agent' ? j.agent : scope === 'mine' ? appliedCos.has(normCompany(j.company)) : j.onLists === false))
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
+  // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
+  if (sort === 'new') filtered.sort((a, b) => dateOf(b) - dateOf(a));
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
   for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
   const rows: (FeedJob | { more: string; company: string; n: number })[] = [];
+  const toggle = (k: string) => {
+    const open = !expanded[k];
+    setExpanded({ ...expanded, [k]: open });
+    // Closing a long list jumps back to that company instead of leaving you far down the page.
+    if (!open) requestAnimationFrame(() => document.getElementById(`co-${k}`)?.scrollIntoView({ block: 'nearest' }));
+  };
   const seen = new Set<string>();
   for (const j of filtered) {
     const k = normCompany(j.company);
@@ -313,32 +322,26 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     const all = byCo.get(k)!;
     const show = expanded[k] ? all : all.slice(0, 2);
     rows.push(...show);
-    if (all.length > show.length) rows.push({ more: k, company: j.company, n: all.length - show.length });
+    if (all.length > 2) rows.push({ more: k, company: j.company, n: all.length - 2 });
     if (rows.length > 160) break;
   }
   const sel = 'rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-200';
   const coNote = (j: FeedJob) => { const c = counts.get(normCompany(j.company)); return c && c.last30 >= 1 ? `you applied here ${c.last30}x this month` : undefined; };
   return (
     <div>
-      {atYourCompanies.length > 0 && (
-        <Card className="mb-4 p-0">
-          <h3 className="px-4 pt-3 text-sm font-semibold text-zinc-100">More open roles at companies you applied to</h3>
-          <p className="px-4 text-xs text-zinc-500">Only apply to a second role if it is a genuinely different fit. New ones at these companies also trigger your alerts.</p>
-          <ul className="mt-1 divide-y divide-zinc-800">{atYourCompanies.map((j) => <JobRow key={j.id} j={j} done={false} onApplied={() => mark(j)} onSkip={(r) => skip(j, r)} note={coNote(j)} />)}</ul>
-        </Card>
-      )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
         ))}
-        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All (NJ and big companies first)</option><option value="unseen">Not on the big lists (less competition)</option><option value="agent">Found by the scout agents</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
+        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All companies</option><option value="mine">Companies I applied to</option><option value="unseen">Not on the big lists (less competition)</option><option value="agent">Found by the scout agents</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
+        <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="new">Newest first</option><option value="priority">NJ and big companies first</option></select>
         <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical roles</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
       </div>
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'more' in r ? (
-          <li key={`more-${r.more}`} className="px-4 py-1.5"><button className="text-xs text-violet-300 hover:underline" onClick={() => setExpanded({ ...expanded, [r.more]: true })}>+{r.n} more at {r.company}</button></li>
-        ) : <JobRow key={r.id} j={r} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={coNote(r)} />)}
+          <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
+        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
       <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
