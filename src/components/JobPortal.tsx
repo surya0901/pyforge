@@ -300,6 +300,9 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
   const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent' | 'mine'>('all');
   const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
+  // Company order is kept fixed while you work through the list, so skipping or applying to one
+  // role doesn't send that company's other roles somewhere else in the list.
+  const frozen = useRef<{ sig: string; order: Map<string, number> } | null>(null);
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -339,12 +342,16 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     // Closing a long list jumps back to that company instead of leaving you far down the page.
     if (!open) requestAnimationFrame(() => document.getElementById(`co-${k}`)?.scrollIntoView({ block: 'nearest' }));
   };
-  const seen = new Set<string>();
-  for (const j of filtered) {
-    const k = normCompany(j.company);
-    if (seen.has(k)) continue;
-    seen.add(k);
+  const natural: string[] = [];
+  for (const j of filtered) { const k = normCompany(j.company); if (!natural.includes(k)) natural.push(k); }
+  const sig = [kind, scope, sort, family, q].join('|');
+  if (frozen.current?.sig !== sig) frozen.current = { sig, order: new Map(natural.map((k, i) => [k, i])) };
+  const order = frozen.current.order;
+  natural.forEach((k, i) => { if (!order.has(k)) order.set(k, natural.length + i); });
+  const groups = [...natural].sort((a, b) => order.get(a)! - order.get(b)!);
+  for (const k of groups) {
     const all = byCo.get(k)!;
+    const j = all[0];
     const show = expanded[k] ? all : all.slice(0, 2);
     rows.push(...show);
     if (all.length > 2) rows.push({ more: k, company: j.company, n: all.length - 2 });
