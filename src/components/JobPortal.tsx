@@ -7,17 +7,15 @@ import {
 } from '../lib/applications';
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
+import { loadFeed } from '../lib/feed';
 import { mismatch, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 
-export const FEED_URL = /github\.io$/.test(location.hostname)
-  ? `${location.origin}/swe-job-tracker/data/apply-feed.json`
-  : 'https://surya0901.github.io/swe-job-tracker/data/apply-feed.json';
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
-interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null }
+interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -98,7 +96,7 @@ export default function JobPortal() {
   };
 
   useEffect(() => {
-    fetch(FEED_URL, { cache: 'no-store' }).then((r) => r.json()).then((d) => { setFeed(d.jobs); importFromTracker(d.jobs); }).catch(() => setFeed([]));
+    loadFeed().then((d) => { setFeed(d?.jobs ?? []); if (d) importFromTracker(d.jobs); });
     (async () => {
       await syncFromCloud();
       const mcp = await getMcp();
@@ -249,6 +247,7 @@ function JobRow({ j, done, onApplied, onSkip, note }: { j: FeedJob; done: boolea
           {j.isNJ && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">NJ</span>}
           {j.tier !== 'other' && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">{j.tier === 'target' ? 'your list' : 'big company'}</span>}
           {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
+          {j.agent && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300" title={j.note || 'Found by the Claude scout agent on the open web'}>{j.via ? `via ${j.via}` : 'agent find'}</span>}
           {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on the big lists</span>}
           {note && <span className="ml-2 text-[11px] text-amber-300">{note}</span>}
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
@@ -274,7 +273,7 @@ function JobRow({ j, done, onApplied, onSkip, note }: { j: FeedJob; done: boolea
 
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
-  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen'>('all');
+  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent'>('all');
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -299,7 +298,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const atYourCompanies = usable.filter((j) => appliedCos.has(normCompany(j.company))).slice(0, 12);
   const filtered = usable
     .filter((j) => (j.jobType ?? 'full_time') === kind)
-    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : j.onLists === false))
+    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : scope === 'agent' ? j.agent : j.onLists === false))
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
   // At most 2 per company in the list; the rest fold under "+N more".
@@ -332,7 +331,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
         ))}
-        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All (NJ and big companies first)</option><option value="unseen">Not on the big lists (less competition)</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
+        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All (NJ and big companies first)</option><option value="unseen">Not on the big lists (less competition)</option><option value="agent">Found by the scout agents</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
         <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical roles</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
       </div>
@@ -342,7 +341,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         ) : <JobRow key={r.id} j={r} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
-      <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. We can't see LinkedIn or Handshake, so treat it as a strong hint, not a guarantee. Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
+      <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
     </div>
   );
 }

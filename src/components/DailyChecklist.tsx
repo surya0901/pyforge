@@ -19,6 +19,7 @@ import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
 import { portal, removeApp, upsert as recordApplication } from '../lib/applications';
 import { mismatch, pausedCompanies, skipJob } from '../lib/skips';
+import { loadFeed } from '../lib/feed';
 import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
@@ -26,9 +27,6 @@ import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
 interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string }
 
-const FEED_URL = /github\.io$/.test(location.hostname)
-  ? `${location.origin}/swe-job-tracker/data/apply-feed.json`
-  : 'https://surya0901.github.io/swe-job-tracker/data/apply-feed.json';
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const APP_GOAL = 10;
 const PER_COMPANY = 2; // recruiters see every application, so spread them out
@@ -81,7 +79,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   useEffect(() => { if (!state.picks || !state.lesson) save({ ...state, picks, lesson: lessonId }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    fetch(FEED_URL, { cache: 'no-store' }).then((r) => r.json()).then((d) => setFeed(d.jobs)).catch(() => setFeedError(true));
+    loadFeed().then((d) => (d ? setFeed(d.jobs) : setFeedError(true)));
   }, []);
 
   function save(s: DayState) { setState(s); setLocal(key, s); }
