@@ -17,6 +17,8 @@ import { lessonForSlug } from '../lib/coverage';
 import { finderAnswers, finderSessionNow, finderSessionsDone } from './PatternDrill';
 import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
+import { portal, removeApp, upsert as recordApplication } from '../lib/applications';
+import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
@@ -54,7 +56,13 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   }, []);
   const appliedEver = useMemo(() => ({ ...fromTracker, ...localApplied }), [fromTracker, localApplied]);
   // Today's count = applied here today plus anything marked applied in the tracker today.
-  const appliedToday = useMemo(() => [...new Set([...state.applied, ...Object.entries(fromTracker).filter(([, d]) => d === day).map(([id]) => id)])], [state.applied, fromTracker, day]);
+  // ...plus applications Claude found in your email today (applied outside pyforge).
+  const portalData = usePortal();
+  const appliedToday = useMemo(() => {
+    const ids = new Set([...state.applied, ...Object.entries(fromTracker).filter(([, d]) => d === day).map(([id]) => id)]);
+    for (const a of Object.values(portalData.apps)) if (new Date(a.appliedAt).toLocaleDateString('en-CA') === day && (!a.jobId || !ids.has(a.jobId))) ids.add(a.jobId ?? a.id);
+    return [...ids];
+  }, [state.applied, fromTracker, day, portalData]);
   const [skipped, setSkipped] = useState<Record<string, true>>(() => getLocal('pyforge.skippedJobs', {}));
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
   const [feedError, setFeedError] = useState(false);
@@ -176,6 +184,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     const ever = { ...localApplied, [j.id]: day };
     setAppliedEver(ever); setLocal('pyforge.applied', ever);
     trackerMarkApplied(j.id);
+    recordApplication({ company: j.company, title: j.title, status: 'applied', source: 'pyforge', jobId: j.id, url: j.url, location: j.location, jobType: j.jobType ?? 'full_time', isNJ: j.isNJ });
     setFromTracker(trackerApplied());
     save({ ...state, applied: [...state.applied, j.id] });
   };
@@ -186,6 +195,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     const ever = { ...localApplied }; delete ever[last];
     setAppliedEver(ever); setLocal('pyforge.applied', ever);
     trackerUndoApplied(last);
+    const p = Object.values(portal().apps).find((a) => a.jobId === last && a.source === 'pyforge' && a.status === 'applied' && a.events.length === 1);
+    if (p) removeApp(p.id);
     setFromTracker(trackerApplied());
     save({ ...state, applied: state.applied.slice(0, -1) });
   };
