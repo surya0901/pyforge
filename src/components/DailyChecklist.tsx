@@ -17,6 +17,7 @@ import { lessonForSlug } from '../lib/coverage';
 import { finderAnswers, finderSessionNow, finderSessionsDone } from './PatternDrill';
 import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
+import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
 interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
@@ -41,7 +42,19 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const day = today();
   const key = `pyforge.daily.${day}`;
   const [state, setState] = useState<DayState>(() => getLocal<DayState>(key, { manual: {}, applied: [] }));
-  const [appliedEver, setAppliedEver] = useState<Record<string, string>>(() => getLocal('pyforge.applied', {}));
+  const [localApplied, setAppliedEver] = useState<Record<string, string>>(() => getLocal('pyforge.applied', {}));
+  // Applications are shared with the job tracker: anything moved past "To Apply" there counts here too.
+  const [fromTracker, setFromTracker] = useState<Record<string, string>>(() => trackerApplied());
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === TRACKER_KEY) setFromTracker(trackerApplied()); };
+    const onFocus = () => setFromTracker(trackerApplied());
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
+    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('focus', onFocus); };
+  }, []);
+  const appliedEver = useMemo(() => ({ ...fromTracker, ...localApplied }), [fromTracker, localApplied]);
+  // Today's count = applied here today plus anything marked applied in the tracker today.
+  const appliedToday = useMemo(() => [...new Set([...state.applied, ...Object.entries(fromTracker).filter(([, d]) => d === day).map(([id]) => id)])], [state.applied, fromTracker, day]);
   const [skipped, setSkipped] = useState<Record<string, true>>(() => getLocal('pyforge.skippedJobs', {}));
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
   const [feedError, setFeedError] = useState(false);
@@ -130,8 +143,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       action: <button onClick={() => open('lab', { focus: labNext.id })} className="link">{labStat === 'new' ? 'Start task' : 'Continue'}</button> },
     { id: 'story', mins: 10, title: 'Behavioral: one STAR story out loud', detail: 'Pick a question on the Companies page, answer it out loud in 2 minutes, then check it.', done: !!state.manual.story, auto: false,
       action: <button onClick={() => open('companies')} className="link">Pick a question</button> },
-    { id: 'apply', mins: 100, title: `Submit ${APP_GOAL} quality applications`, detail: 'About 10 minutes each: read the posting, match 2 or 3 of its keywords in your resume bullets, apply, then message one engineer or recruiter there.', done: state.applied.length >= APP_GOAL || state.manual.apply, auto: true,
-      progress: `${Math.min(state.applied.length, APP_GOAL)}/${APP_GOAL}` },
+    { id: 'apply', mins: 100, title: `Submit ${APP_GOAL} quality applications`, detail: 'About 10 minutes each: read the posting, match 2 or 3 of its keywords in your resume bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
+      progress: `${Math.min(appliedToday.length, APP_GOAL)}/${APP_GOAL}` },
   ];
   const doneMins = tasks.filter((t) => t.done).reduce((a, t) => a + t.mins, 0);
   const totalMins = tasks.reduce((a, t) => a + t.mins, 0);
@@ -153,23 +166,27 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;
       perCo[j.company] = (perCo[j.company] ?? 0) + 1;
       out.push(j);
-      if (out.length >= Math.max(0, APP_GOAL - state.applied.length) + 3) break;
+      if (out.length >= Math.max(0, APP_GOAL - appliedToday.length) + 3) break;
     }
     return out;
-  }, [feed, appliedEver, skipped, state.applied, kind]);
+  }, [feed, appliedEver, skipped, state.applied, kind, appliedToday.length]);
   const days = (j: FeedJob) => (j.posted ? Math.max(0, Math.floor((Date.now() - new Date(j.posted).getTime()) / 86_400_000)) : j.ageDays);
   const ago = (d?: number) => (d == null ? '' : d === 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : `Posted ${d} days ago`);
   const markApplied = (j: FeedJob) => {
-    const ever = { ...appliedEver, [j.id]: day };
+    const ever = { ...localApplied, [j.id]: day };
     setAppliedEver(ever); setLocal('pyforge.applied', ever);
+    trackerMarkApplied(j.id);
+    setFromTracker(trackerApplied());
     save({ ...state, applied: [...state.applied, j.id] });
   };
   const skip = (j: FeedJob) => { const s = { ...skipped, [j.id]: true as const }; setSkipped(s); setLocal('pyforge.skippedJobs', s); };
   const undoLast = () => {
     const last = state.applied[state.applied.length - 1];
     if (!last) return;
-    const ever = { ...appliedEver }; delete ever[last];
+    const ever = { ...localApplied }; delete ever[last];
     setAppliedEver(ever); setLocal('pyforge.applied', ever);
+    trackerUndoApplied(last);
+    setFromTracker(trackerApplied());
     save({ ...state, applied: state.applied.slice(0, -1) });
   };
 
@@ -203,7 +220,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
 
       <section className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-lg font-semibold text-zinc-100">Today's {APP_GOAL} applications <span className="tnum text-sm font-normal text-zinc-500">{state.applied.length}/{APP_GOAL} · {Object.keys(appliedEver).length} all time</span></h3>
+          <h3 className="text-lg font-semibold text-zinc-100">Today's {APP_GOAL} applications <span className="tnum text-sm font-normal text-zinc-500">{appliedToday.length}/{APP_GOAL} · {Object.keys(appliedEver).length} all time · synced with the job tracker</span></h3>
           <span className="flex gap-3 text-sm">
             {state.applied.length > 0 && <button onClick={undoLast} className="flex items-center gap-1 text-zinc-500 hover:text-zinc-300"><RotateCcw size={13} />Undo last</button>}
             <a href={TRACKER} target="_blank" rel="noreferrer" className="link">Full job tracker</a>
