@@ -267,7 +267,6 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
 }
 
 function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string }) {
-  const [asking, setAsking] = useState(false);
   return (
     <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -287,16 +286,10 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: Fee
         {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
           <>
             <button onClick={onApplied} className="rounded-md bg-violet-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-violet-700">Applied</button>
-            <button onClick={() => setAsking(!asking)} className="text-sm text-zinc-500 hover:text-zinc-300">Skip</button>
+            <button onClick={() => onSkip('not_interested')} className="text-sm text-zinc-500 hover:text-zinc-300">Skip</button>
           </>
         )}
       </div>
-      {asking && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <span className="text-xs text-zinc-500">Why?</span>
-          {(Object.keys(SKIP_LABEL) as SkipReason[]).map((r) => <button key={r} onClick={() => { onSkip(r); setAsking(false); }} className="rounded-full border border-zinc-700 px-2 py-0.5 text-xs text-zinc-300 hover:border-zinc-500">{SKIP_LABEL[r]}</button>)}
-        </div>
-      )}
     </li>
   );
 }
