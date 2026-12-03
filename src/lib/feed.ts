@@ -31,6 +31,32 @@ async function fromDb(): Promise<FeedPayload | null> {
   }
 }
 
+/**
+ * New roles from the last 3 days, written hourly by the job alert agent into 72 rotating
+ * hour slots ('pyforge/new-h0'..'pyforge/new-h71'), so this copy stays current between
+ * republishes of the bundled snapshot.
+ */
+export const SLOTS = 72;
+async function recentDeltas(): Promise<any[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const db = await getDB();
+  if (!db) return [];
+  const cutoff = Date.now() - SLOTS * 3600000;
+  const snaps = await Promise.all(Array.from({ length: SLOTS }, (_, i) => db.doc(`pyforge/new-h${i}`).get().catch(() => null)));
+  const out: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  for (const s of snaps) {
+    const d = s?.exists ? s.data() : undefined;
+    if (!d?.at || Date.parse(String(d.at)) < cutoff) continue;
+    try {
+      for (const j of JSON.parse(String(d.json ?? '[]'))) {
+        if (!j?.url || !j?.company) continue;
+        const posted = j.posted || undefined;
+        out.push({ ...j, tier: j.tier ?? 'other', jobType: j.jobType === 'internship' ? 'internship' : 'full_time', posted, ageDays: posted ? Math.floor((Date.now() - Date.parse(posted)) / 86400000) : undefined, postedKnown: Boolean(posted), direct: true });
+      }
+    } catch { /* a bad slot is skipped */ }
+  }
+  return out;
+}
+
 /** Fresh finds from the scout agents (web, LinkedIn, Handshake), written to 'pyforge/scout'. */
 async function scoutFinds(): Promise<any[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const db = await getDB();
@@ -60,11 +86,18 @@ const key = (j: { url?: string; company?: string; title?: string }) => [String(j
 
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
-  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds()]).then(([a, b, c, scout]) => {
+  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas()]).then(([a, b, c, scout, deltas]) => {
     const best = [a, b, c].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
-    if (!scout.length) return best;
+    // Live GitHub copy already has everything the hourly deltas carry.
+    const add = best === a ? scout : [...deltas, ...scout];
+    if (!add.length) return best;
     const seen = new Set((best?.jobs ?? []).flatMap(key));
-    const extra = scout.filter((j) => !key(j).some((k) => seen.has(k)));
+    const extra = add.filter((j) => {
+      const ks = key(j);
+      if (ks.some((k) => seen.has(k))) return false;
+      ks.forEach((k) => seen.add(k));
+      return true;
+    });
     return { generatedAt: best?.generatedAt ?? new Date().toISOString(), jobs: [...extra, ...(best?.jobs ?? [])] };
   });
   return cache;
