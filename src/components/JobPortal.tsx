@@ -229,19 +229,49 @@ function AddForm({ form, setForm, add }: { form: { company: string; title: strin
   );
 }
 
+const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000)) : null);
 const postedLabel = (j: FeedJob) => {
-  const iso = j.postedKnown ? j.posted : j.found ?? j.posted;
-  if (!iso) return '';
-  const d = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000));
-  const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return `${j.postedKnown ? 'Posted' : 'Found'} ${when}`;
+  const d = j.postedKnown ? daysSince(j.posted) : null;
+  if (d == null) return 'Posted date not listed by the employer';
+  return `Posted ${d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? `${d} days ago` : new Date(j.posted!).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
 };
 
-function JobRow({ j, done, onApplied, onSkip, note, anchor }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string }) {
+type Counts = Map<string, { last30: number }>;
+/**
+ * Recommended order: fresh postings at big or NJ companies first, but a great fresh role
+ * at a smaller company beats an old one at a famous company. Companies you have already
+ * applied to this month sink, so your applications spread out.
+ */
+function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
+  const d = j.postedKnown ? daysSince(j.posted) : null;
+  const age = d ?? 12; // no posted date: treat as about two weeks old
+  const big = j.tier !== 'other';
+  const prog = /rotation|program|development|analyst program|leadership/i.test(`${j.programType ?? ''} ${j.title}`);
+  const used = counts.get(normCompany(j.company))?.last30 ?? 0;
+  let score = Math.max(0, 21 - age) * 3; // up to 63 for today
+  if (big) score += 30;
+  if (j.isNJ) score += 25;
+  if (prog) score += 12;
+  if (j.onLists === false) score += 10;
+  if (j.agent && /applicant/i.test(j.note ?? '')) score += 8;
+  if ((j.family ?? 'swe') === 'swe' || j.family === 'ai_data') score += 5;
+  if (age > 30) score -= 25;
+  score -= used >= 3 ? 45 : used * 12;
+  const bits: string[] = [];
+  bits.push(j.isNJ ? (big ? 'Big NJ employer' : 'NJ employer') : big ? 'Big company' : 'Smaller company');
+  if (prog) bits.push('program track');
+  bits.push(d == null ? 'posted date not listed' : d === 0 ? 'posted today' : d === 1 ? 'posted yesterday' : d < 7 ? `posted ${d} days ago` : `posted ${new Date(j.posted!).toLocaleDateString([], { month: 'short', day: 'numeric' })}`);
+  if (j.onLists === false) bits.push('few students have seen it');
+  if (used) bits.push(`you already applied here ${used}x this month`);
+  return { score, why: bits.join(', ') };
+}
+
+function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string }) {
   const [asking, setAsking] = useState(false);
   return (
     <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {num != null && <span className="tnum w-7 shrink-0 text-right text-sm font-semibold text-zinc-500">{num}</span>}
         <div className="min-w-0 flex-1">
           <span className="font-medium text-zinc-100">{j.company}</span>
           {j.isNJ && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">NJ</span>}
@@ -251,7 +281,7 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor }: { j: FeedJob; done
           {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on the big lists</span>}
           {note && <span className="ml-2 text-[11px] text-amber-300">{note}</span>}
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
-          <span className="block text-xs text-zinc-500">{postedLabel(j)}</span>
+          <span className="block text-xs text-zinc-500">{why ?? postedLabel(j)}</span>
         </div>
         <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
         {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
@@ -271,12 +301,12 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor }: { j: FeedJob; done
   );
 }
 
-const dateOf = (j: FeedJob) => Date.parse(j.posted ?? j.found ?? '') || 0;
+const dateOf = (j: FeedJob) => (j.postedKnown ? Date.parse(j.posted ?? '') || 0 : 0);
 
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
   const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent' | 'mine'>('all');
-  const [sort, setSort] = useState<'new' | 'priority'>('new');
+  const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -303,6 +333,8 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
   // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
+  const scored = new Map(filtered.map((j) => [j.id, rank(j, counts)]));
+  if (sort === 'best') filtered.sort((a, b) => scored.get(b.id)!.score - scored.get(a.id)!.score);
   if (sort === 'new') filtered.sort((a, b) => dateOf(b) - dateOf(a));
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
@@ -325,6 +357,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     if (all.length > 2) rows.push({ more: k, company: j.company, n: all.length - 2 });
     if (rows.length > 160) break;
   }
+  let n = 0;
   const sel = 'rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-200';
   const coNote = (j: FeedJob) => { const c = counts.get(normCompany(j.company)); return c && c.last30 >= 1 ? `you applied here ${c.last30}x this month` : undefined; };
   return (
@@ -334,14 +367,15 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
         ))}
         <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All companies</option><option value="mine">Companies I applied to</option><option value="unseen">Not on the big lists (less competition)</option><option value="agent">Found by the scout agents</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
-        <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="new">Newest first</option><option value="priority">NJ and big companies first</option></select>
+        <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Recommended order</option><option value="new">Newest posted first</option><option value="priority">NJ and big companies first</option></select>
         <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical roles</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
       </div>
+      {sort === 'best' && <p className="mb-2 text-sm text-zinc-400">Apply from the top down. Fresh roles at big and NJ companies come first, a fresh role at a smaller company beats an old one at a famous company, and companies you already applied to this month move down so you spread out.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
-        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={coNote(r)} />)}
+        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
       <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
