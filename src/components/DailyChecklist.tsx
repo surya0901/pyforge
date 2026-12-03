@@ -19,7 +19,7 @@ import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
-interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other' }
+interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
 interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string }
 
 const FEED_URL = /github\.io$/.test(location.hostname)
@@ -138,12 +138,17 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const doneCount = tasks.filter((t) => t.done).length;
   const hrs = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : `${m} min`);
 
-  // Newest first (the feed is sorted that way), at most 2 per company per day.
+  // Two sections: full-time and rotational programs, and internships. Both count toward the daily goal.
+  const [kind, setKind] = useState<'full_time' | 'internship'>(() => (getLocal('pyforge.applyKind', 'full_time') as 'full_time' | 'internship'));
+  const pickKind = (k: 'full_time' | 'internship') => { setKind(k); setLocal('pyforge.applyKind', k); };
+  const kindCount = (k: string) => (feed ?? []).filter((j) => (j.jobType ?? 'full_time') === k && !appliedEver[j.id] && !skipped[j.id]).length;
+  // New Jersey and big companies first, then newest (the feed is sorted that way), at most 2 per company per day.
   const queue = useMemo(() => {
     const perCo: Record<string, number> = {};
     for (const id of state.applied) { const j = feed?.find((x) => x.id === id); if (j) perCo[j.company] = (perCo[j.company] ?? 0) + 1; }
     const out: FeedJob[] = [];
     for (const j of feed ?? []) {
+      if ((j.jobType ?? 'full_time') !== kind) continue;
       if (appliedEver[j.id] || skipped[j.id]) continue;
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;
       perCo[j.company] = (perCo[j.company] ?? 0) + 1;
@@ -151,7 +156,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       if (out.length >= Math.max(0, APP_GOAL - state.applied.length) + 3) break;
     }
     return out;
-  }, [feed, appliedEver, skipped, state.applied]);
+  }, [feed, appliedEver, skipped, state.applied, kind]);
   const days = (j: FeedJob) => (j.posted ? Math.max(0, Math.floor((Date.now() - new Date(j.posted).getTime()) / 86_400_000)) : j.ageDays);
   const ago = (d?: number) => (d == null ? '' : d === 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : `Posted ${d} days ago`);
   const markApplied = (j: FeedJob) => {
@@ -207,7 +212,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
         <div className="mt-2 rounded-md border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm leading-relaxed text-zinc-300">
           <p className="font-medium text-zinc-100">How today's 10 are picked, and how to apply well</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 marker:text-zinc-600">
-            <li>Newest postings first. Most roles get the bulk of their applicants in the first week, so apply the day you see them.</li>
+            <li>New Jersey roles and big companies first, then the newest postings. Most roles get the bulk of their applicants in the first week, so apply the day you see them.</li>
+            <li>Internships and full-time roles are separate lists below, and both count toward today's {APP_GOAL}.</li>
             <li>At most {PER_COMPANY} roles per company per day. Recruiters see all your applications, so pick the 1 or 2 that fit you best rather than every opening.</li>
             <li>Your target companies get a head start, then other big names like Akuna or Northrop, then everyone else. Roles too senior for a new grad (Associate at banks, Senior, II, III) are filtered out.</li>
             <li>For companies on your list, a referral beats a cold apply. Message a Rutgers alum or an engineer on the team, ideally before you submit.</li>
@@ -216,11 +222,22 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
         {feedError && <p className="mt-3 text-sm text-rose-300">Couldn't load roles here. Open the full job tracker instead.</p>}
         {!feed && !feedError && <p className="mt-3 text-sm text-zinc-500">Loading roles…</p>}
         {feed && (
-          <ul className="mt-3 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+          <div className="mt-3 flex gap-1" role="tablist">
+            {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={kind === k} onClick={() => pickKind(k)} className={`rounded-md px-3 py-1.5 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>
+                {label} <span className="tnum opacity-70">{kindCount(k)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {feed && (
+          <ul className="mt-2 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
             {queue.map((j) => (
               <li key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <span className="font-medium text-zinc-100">{j.company}</span>
+                  {j.isNJ && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">NJ</span>}
+                  {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
                   {j.tier !== 'other' && <span className={`ml-2 rounded px-1.5 py-px text-[11px] ${j.tier === 'target' ? 'bg-amber-500/15 text-amber-300' : 'bg-violet-500/15 text-violet-300'}`}>{j.tier === 'target' ? 'your list' : 'big company'}</span>}
                   {(days(j) ?? 99) <= 3 && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] text-emerald-300">new</span>}
                   <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
