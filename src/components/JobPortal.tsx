@@ -10,15 +10,6 @@ import { trackerMarkApplied } from '../lib/trackerSync';
 import { loadFeed } from '../lib/feed';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
-import Review from './Review';
-import ResumesReady from './ResumesReady';
-import { loadReady, readyFor, type ReadyResume } from '../lib/resumes';
-import ProfileEditor from './ProfileEditor';
-import { loadIndex, tailor, type IndexEntry } from '../lib/tailor/engine';
-import { loadProfile } from '../lib/tailor/profile';
-import { FULL_POSTING, loadPostings } from '../lib/tailor/support';
-import { getSample } from '../lib/cloud';
-import { getLocal, setLocal } from '../lib/storage';
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
@@ -84,46 +75,8 @@ export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
 
 export default function JobPortal() {
   const data = usePortal();
-  const [tab, setTab] = useState<'apps' | 'openings' | 'resumes' | 'ready' | 'skips' | 'strategy' | 'profile'>('apps');
-  const [resumes, setResumes] = useState<Record<string, ReadyResume>>({});
-  const [focusResume, setFocusResume] = useState<string | null>(null);
-  useEffect(() => { loadReady().then(setResumes); }, []);
+  const [tab, setTab] = useState<'apps' | 'openings' | 'skips' | 'strategy'>('apps');
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
-  const [reviewing, setReviewing] = useState<FeedJob | null>(null);
-  const [index, setIndex] = useState<Record<string, IndexEntry>>({});
-  const [auto, setAuto] = useState('');
-  const refreshIndex = () => loadIndex().then(setIndex);
-  useEffect(() => { void refreshIndex(); }, []);
-  // Auto drafts: new roles that clear your fit threshold and have a full posting get a
-  // resume and cover letter waiting in Ready to Review (claude.ai copy, a few per day).
-  useEffect(() => {
-    if (!feed?.length) return;
-    let stop = false;
-    (async () => {
-      const set = draftSettings();
-      if (!set.auto || !(await getSample())) return;
-      const dayKey = `pyforge.autoDraft.${new Date().toLocaleDateString('en-CA')}`;
-      let used = getLocal<number>(dayKey, 0);
-      if (used >= set.perDay) return;
-      const [idx, posts, profile] = await Promise.all([loadIndex(), loadPostings(), loadProfile()]);
-      const counts = new Map(perCompany(Object.values(portal().apps)).map((c) => [normCompany(c.company), c]));
-      const applied = new Set(Object.values(portal().apps).map((a) => a.jobId).filter(Boolean));
-      const skips = skipPile();
-      const cands = feed
-        .filter((j) => !idx[j.id] && !applied.has(j.id) && !skips[j.id] && !mismatch(j.title) && !tooSenior(j.title) && (posts[j.id]?.length ?? 0) >= FULL_POSTING && (!j.postedKnown || (Date.now() - Date.parse(j.posted ?? '')) < 10 * 86400000))
-        .sort((a, b) => rank(b, counts).score - rank(a, counts).score)
-        .slice(0, set.perDay * 3);
-      for (const j of cands) {
-        if (stop || used >= set.perDay) break;
-        setAuto(`Drafting ${j.company}: ${j.title}`);
-        const d = await tailor({ id: j.id, company: j.company, title: j.title, location: j.location ?? '', url: j.url ?? '', posted: j.posted, jobType: j.jobType }, posts[j.id], profile, undefined, { auto: true, threshold: set.threshold });
-        if (d.status === 'ready') { used++; setLocal(dayKey, used); }
-        await refreshIndex();
-      }
-      setAuto('');
-    })();
-    return () => { stop = true; };
-  }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hasMail, setHasMail] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [progress, setProgress] = useState('');
@@ -186,68 +139,17 @@ export default function JobPortal() {
       </div>
 
       <div className="mb-4 flex gap-1 border-b border-zinc-800">
-        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['resumes', `Resumes ready (${Object.values(resumes).filter((r) => r.decision === 'Apply').length})`], ['ready', `Ready to review (${Object.values(index).filter((e) => e.status === 'ready').length})`], ['skips', 'Skip pile'], ['strategy', 'Strategy'], ['profile', 'Profile']] as const).map(([k, label]) => (
-          <button key={k} onClick={() => { setTab(k); setReviewing(null); }} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-violet-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
+        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['skips', 'Skip pile'], ['strategy', 'Strategy']] as const).map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-violet-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
         ))}
       </div>
-      {auto && <p className="mb-3 text-sm text-zinc-400">{auto}…</p>}
-      {reviewing ? (
-        <Review job={{ id: reviewing.id, company: reviewing.company, title: reviewing.title, location: reviewing.location ?? '', url: reviewing.url ?? '', posted: reviewing.posted, jobType: reviewing.jobType }}
-          done={Object.values(data.apps).some((a) => a.jobId === reviewing.id)}
-          onClose={() => { setReviewing(null); void refreshIndex(); }}
-          onApplied={() => { markJobApplied(reviewing); }}
-          onSkip={() => { skipJob(reviewing.id, { reason: 'not_interested', company: reviewing.company, title: reviewing.title, url: reviewing.url }); setReviewing(null); }} />
-      ) : <>
+      <>
       {tab === 'apps' && <Applications apps={Object.values(data.apps)} />}
-      {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} index={index} onTailor={setReviewing} resumes={resumes} onResume={(id) => { setFocusResume(id); setTab('resumes'); }} />}
-      {tab === 'resumes' && <ResumesReady ready={resumes} focus={focusResume} applied={(r) => Object.values(data.apps).some((a) => a.jobId === r.jobId || (normCompany(a.company) === normCompany(r.company) && a.title === r.title))} onApplied={(r) => upsert({ company: r.company, title: r.title, status: 'applied', source: 'pyforge', jobId: r.jobId, url: r.url, location: r.location, jobType: 'full_time' })} />}
-      {tab === 'ready' && <ReadyQueue feed={feed} index={index} onOpen={setReviewing} />}
-      {tab === 'profile' && <ProfileEditor />}
+      {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} />}
+
       {tab === 'skips' && <SkipPile feed={feed} />}
       {tab === 'strategy' && <Strategy apps={Object.values(data.apps)} />}
-      </>}
-    </div>
-  );
-}
-
-function markJobApplied(j: FeedJob) {
-  upsert({ company: j.company, title: j.title, status: 'applied', source: 'pyforge', jobId: j.id, url: j.url, location: j.location, jobType: j.jobType ?? 'full_time', isNJ: j.isNJ });
-  trackerMarkApplied(j.id);
-}
-export interface DraftSettings { auto: boolean; threshold: number; perDay: number }
-export const draftSettings = () => getLocal<DraftSettings>('pyforge.draftSettings.v2', { auto: false, threshold: 60, perDay: 3 });
-
-function ReadyQueue({ feed, index, onOpen }: { feed: FeedJob[] | null; index: Record<string, IndexEntry>; onOpen: (j: FeedJob) => void }) {
-  const [set, setSet] = useState(draftSettings());
-  const save = (s: DraftSettings) => { setSet(s); setLocal('pyforge.draftSettings.v2', s); };
-  const byId = new Map((feed ?? []).map((j) => [j.id, j]));
-  const rows = Object.entries(index).sort((a, b) => b[1].at.localeCompare(a[1].at));
-  const open = (id: string, e: IndexEntry) => onOpen(byId.get(id) ?? ({ id, company: e.company, title: e.title, location: '', url: '', tier: 'other' } as FeedJob));
-  const sel = 'rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-sm text-zinc-200';
-  return (
-    <div className="space-y-4">
-      <Card className="p-4 text-sm text-zinc-300">
-        <p>New roles that clear your fit threshold and have a full posting get a tailored resume and cover letter drafted automatically when you open this page in the claude.ai copy. Review them here, then Apply with Claude.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={set.auto} onChange={(e) => save({ ...set, auto: e.target.checked })} />Draft automatically</label>
-          <label className="flex items-center gap-2">Base match at least <input type="number" min={0} max={100} value={set.threshold} onChange={(e) => save({ ...set, threshold: Number(e.target.value) || 0 })} className={`${sel} w-16`} /></label>
-          <label className="flex items-center gap-2">Up to <input type="number" min={0} max={15} value={set.perDay} onChange={(e) => save({ ...set, perDay: Number(e.target.value) || 0 })} className={`${sel} w-14`} /> drafts a day</label>
-        </div>
-      </Card>
-      <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-        {rows.map(([id, e]) => (
-          <li key={id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-            <div className="min-w-0 flex-1">
-              <span className="font-medium text-zinc-100">{e.company}</span>
-              {e.auto && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">auto</span>}
-              <span className="block truncate text-sm text-zinc-400">{e.title}</span>
-              <span className="block text-xs text-zinc-500">{e.status === 'ready' ? 'Ready to review' : e.status === 'reviewed' ? 'Reviewed, handed to Claude' : e.status === 'working' ? 'Drafting' : 'Needs you'} · Estimated Resume Match {e.base ?? '?'} → {e.tailored ?? '?'}</span>
-            </div>
-            <Button variant={e.status === 'ready' ? 'primary' : 'subtle'} onClick={() => open(id, e)}>{e.status === 'ready' ? 'Review' : 'Open'}</Button>
-          </li>
-        ))}
-        {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing drafted yet. Tap Tailor for 95+ on any opening, or leave automatic drafting on.</li>}
-      </ul>
+      </>
     </div>
   );
 }
@@ -367,7 +269,7 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
   return { score, why: bits.join(', ') };
 }
 
-function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, draft, ready, onResume }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string; onTailor?: () => void; draft?: IndexEntry; ready?: ReadyResume; onResume?: (id: string) => void }) {
+function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string }) {
   return (
     <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -383,8 +285,6 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, 
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
           <span className="block text-xs text-zinc-500">{why ?? postedLabel(j)}</span>
         </div>
-        {ready && ready.decision === 'Apply' ? <button onClick={() => onResume?.(ready.jobId)} className="rounded-md bg-emerald-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-emerald-700">Resume ready · {ready.score}</button> : ready ? <span className="text-xs text-zinc-500">scored {ready.baseScore}, skipped</span> :
-        onTailor && <button onClick={onTailor} className={`rounded-md px-2.5 py-1 text-sm font-medium ${draft?.status === 'ready' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'border border-violet-500/60 text-violet-200 hover:bg-violet-500/10'}`}>{draft?.status === 'ready' || draft?.status === 'reviewed' ? `Review ${draft.tailored ?? ''}` : 'Tailor for 95+'}</button>}
         <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
         {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
           <>
@@ -399,9 +299,11 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, 
 
 const dateOf = (j: FeedJob) => (j.postedKnown ? Date.parse(j.posted ?? '') || 0 : 0);
 
-function Openings({ feed, apps, index, onTailor, resumes, onResume }: { feed: FeedJob[] | null; apps: Application[]; index: Record<string, IndexEntry>; onTailor: (j: FeedJob) => void; resumes: Record<string, ReadyResume>; onResume: (jobId: string) => void }) {
+function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
-  const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent' | 'mine'>('all');
+  const [where, setWhere] = useState<'any' | 'nj'>('any');
+  const [company, setCompany] = useState<'any' | 'big' | 'mine' | 'new'>('any');
+  const [source, setSource] = useState<'any' | 'hidden' | 'scout'>('any');
   const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
   // Company order is kept fixed while you work through the list, so skipping or applying to one
   // role doesn't send that company's other roles somewhere else in the list.
@@ -428,7 +330,9 @@ function Openings({ feed, apps, index, onTailor, resumes, onResume }: { feed: Fe
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
   const filtered = usable
     .filter((j) => (j.jobType ?? 'full_time') === kind)
-    .filter((j) => scope === 'all' || (scope === 'nj' ? j.isNJ : scope === 'big' ? j.tier !== 'other' : scope === 'agent' ? j.agent : scope === 'mine' ? appliedCos.has(normCompany(j.company)) : j.onLists === false))
+    .filter((j) => where === 'any' || j.isNJ)
+    .filter((j) => company === 'any' || (company === 'big' ? j.tier !== 'other' : company === 'mine' ? appliedCos.has(normCompany(j.company)) : !appliedCos.has(normCompany(j.company))))
+    .filter((j) => source === 'any' || (source === 'scout' ? j.agent : j.onLists === false))
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
   // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
@@ -447,7 +351,7 @@ function Openings({ feed, apps, index, onTailor, resumes, onResume }: { feed: Fe
   };
   const natural: string[] = [];
   for (const j of filtered) { const k = normCompany(j.company); if (!natural.includes(k)) natural.push(k); }
-  const sig = [kind, scope, sort, family, q].join('|');
+  const sig = [kind, where, company, source, sort, family, q].join('|');
   if (frozen.current?.sig !== sig) frozen.current = { sig, order: new Map(natural.map((k, i) => [k, i])) };
   const order = frozen.current.order;
   natural.forEach((k, i) => { if (!order.has(k)) order.set(k, natural.length + i); });
@@ -465,23 +369,36 @@ function Openings({ feed, apps, index, onTailor, resumes, onResume }: { feed: Fe
   const coNote = (j: FeedJob) => { const c = counts.get(normCompany(j.company)); return c && c.last30 >= 1 ? `you applied here ${c.last30}x this month` : undefined; };
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1 text-sm ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
-        ))}
-        <select className={sel} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Companies"><option value="all">All companies</option><option value="mine">Companies I applied to</option><option value="unseen">Not on the big lists (less competition)</option><option value="agent">Found by the scout agents</option><option value="nj">New Jersey only</option><option value="big">Big companies only</option></select>
-        <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Recommended order</option><option value="new">Newest posted first</option><option value="priority">NJ and big companies first</option></select>
-        <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical roles</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
+      <div className="mb-3 space-y-2 rounded-lg border border-zinc-800 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
+          ))}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <Chips label="Location" value={where} set={setWhere} options={[['any', 'Anywhere'], ['nj', 'New Jersey']]} />
+          <Chips label="Company" value={company} set={setCompany} options={[['any', 'Any'], ['big', 'Big companies'], ['new', 'New to me'], ['mine', 'Applied before']]} />
+          <Chips label="Competition" value={source} set={setSource} options={[['any', 'All'], ['hidden', 'Hidden gems'], ['scout', 'Scout finds']]} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-xs text-zinc-500">Role</span>
+          <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
+          <span className="ml-2 text-xs text-zinc-500">Sort</span>
+          <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
+          <span className="ml-auto text-xs text-zinc-500">{filtered.length} roles</span>
+          {(where !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
+        </div>
       </div>
-      {sort === 'best' && <p className="mb-2 text-sm text-zinc-400">Apply from the top down. Fresh roles at big and NJ companies come first, a fresh role at a smaller company beats an old one at a famous company, and companies you already applied to this month move down so you spread out.</p>}
+      {sort === 'best' && <p className="mb-2 text-xs text-zinc-500">Apply from the top down. Fresh roles at big and NJ companies come first, and companies you applied to this month move down.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
-        ) : <JobRow key={r.id} j={r} onTailor={() => onTailor(r)} draft={index[r.id]} ready={readyFor(resumes, r)} onResume={onResume} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
+        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
-      <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
+      <p className="mt-2 text-xs text-zinc-500">Hidden gems came straight from employer job boards and are not on the GitHub new grad lists most students use. Scout finds come from LinkedIn, Handshake and career pages. Roles outside your stack start in the Skip pile.</p>
+      <p className="hidden">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
     </div>
   );
 }
@@ -574,6 +491,17 @@ function Strategy({ apps }: { apps: Application[] }) {
           </table>
         </div>
       </Card>
+    </div>
+  );
+}
+
+function Chips<T extends string>({ label, value, set, options }: { label: string; value: T; set: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-xs text-zinc-500">{label}</span>
+      {options.map(([k, l]) => (
+        <button key={k} onClick={() => set(k)} className={`rounded-full px-2.5 py-0.5 text-xs ${value === k ? 'bg-zinc-100 text-zinc-900' : 'border border-zinc-800 text-zinc-400 hover:border-zinc-600'}`}>{l}</button>
+      ))}
     </div>
   );
 }
