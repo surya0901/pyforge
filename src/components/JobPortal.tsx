@@ -11,6 +11,8 @@ import { loadFeed } from '../lib/feed';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 import Review from './Review';
+import ResumesReady from './ResumesReady';
+import { loadReady, readyFor, type ReadyResume } from '../lib/resumes';
 import ProfileEditor from './ProfileEditor';
 import { loadIndex, tailor, type IndexEntry } from '../lib/tailor/engine';
 import { loadProfile } from '../lib/tailor/profile';
@@ -82,7 +84,10 @@ export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
 
 export default function JobPortal() {
   const data = usePortal();
-  const [tab, setTab] = useState<'apps' | 'openings' | 'ready' | 'skips' | 'strategy' | 'profile'>('apps');
+  const [tab, setTab] = useState<'apps' | 'openings' | 'resumes' | 'ready' | 'skips' | 'strategy' | 'profile'>('apps');
+  const [resumes, setResumes] = useState<Record<string, ReadyResume>>({});
+  const [focusResume, setFocusResume] = useState<string | null>(null);
+  useEffect(() => { loadReady().then(setResumes); }, []);
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
   const [reviewing, setReviewing] = useState<FeedJob | null>(null);
   const [index, setIndex] = useState<Record<string, IndexEntry>>({});
@@ -181,7 +186,7 @@ export default function JobPortal() {
       </div>
 
       <div className="mb-4 flex gap-1 border-b border-zinc-800">
-        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['ready', `Ready to review (${Object.values(index).filter((e) => e.status === 'ready').length})`], ['skips', 'Skip pile'], ['strategy', 'Strategy'], ['profile', 'Profile']] as const).map(([k, label]) => (
+        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['resumes', `Resumes ready (${Object.values(resumes).filter((r) => r.decision === 'Apply').length})`], ['ready', `Ready to review (${Object.values(index).filter((e) => e.status === 'ready').length})`], ['skips', 'Skip pile'], ['strategy', 'Strategy'], ['profile', 'Profile']] as const).map(([k, label]) => (
           <button key={k} onClick={() => { setTab(k); setReviewing(null); }} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-violet-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
         ))}
       </div>
@@ -194,7 +199,8 @@ export default function JobPortal() {
           onSkip={() => { skipJob(reviewing.id, { reason: 'not_interested', company: reviewing.company, title: reviewing.title, url: reviewing.url }); setReviewing(null); }} />
       ) : <>
       {tab === 'apps' && <Applications apps={Object.values(data.apps)} />}
-      {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} index={index} onTailor={setReviewing} />}
+      {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} index={index} onTailor={setReviewing} resumes={resumes} onResume={(id) => { setFocusResume(id); setTab('resumes'); }} />}
+      {tab === 'resumes' && <ResumesReady ready={resumes} focus={focusResume} applied={(r) => Object.values(data.apps).some((a) => a.jobId === r.jobId || (normCompany(a.company) === normCompany(r.company) && a.title === r.title))} onApplied={(r) => upsert({ company: r.company, title: r.title, status: 'applied', source: 'pyforge', jobId: r.jobId, url: r.url, location: r.location, jobType: 'full_time' })} />}
       {tab === 'ready' && <ReadyQueue feed={feed} index={index} onOpen={setReviewing} />}
       {tab === 'profile' && <ProfileEditor />}
       {tab === 'skips' && <SkipPile feed={feed} />}
@@ -361,7 +367,7 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
   return { score, why: bits.join(', ') };
 }
 
-function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, draft }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string; onTailor?: () => void; draft?: IndexEntry }) {
+function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, draft, ready, onResume }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string; onTailor?: () => void; draft?: IndexEntry; ready?: ReadyResume; onResume?: (id: string) => void }) {
   return (
     <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -377,7 +383,8 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, 
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
           <span className="block text-xs text-zinc-500">{why ?? postedLabel(j)}</span>
         </div>
-        {onTailor && <button onClick={onTailor} className={`rounded-md px-2.5 py-1 text-sm font-medium ${draft?.status === 'ready' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'border border-violet-500/60 text-violet-200 hover:bg-violet-500/10'}`}>{draft?.status === 'ready' || draft?.status === 'reviewed' ? `Review ${draft.tailored ?? ''}` : 'Tailor for 95+'}</button>}
+        {ready && ready.decision === 'Apply' ? <button onClick={() => onResume?.(ready.jobId)} className="rounded-md bg-emerald-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-emerald-700">Resume ready · {ready.score}</button> : ready ? <span className="text-xs text-zinc-500">scored {ready.baseScore}, skipped</span> :
+        onTailor && <button onClick={onTailor} className={`rounded-md px-2.5 py-1 text-sm font-medium ${draft?.status === 'ready' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'border border-violet-500/60 text-violet-200 hover:bg-violet-500/10'}`}>{draft?.status === 'ready' || draft?.status === 'reviewed' ? `Review ${draft.tailored ?? ''}` : 'Tailor for 95+'}</button>}
         <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
         {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
           <>
@@ -392,7 +399,7 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, onTailor, 
 
 const dateOf = (j: FeedJob) => (j.postedKnown ? Date.parse(j.posted ?? '') || 0 : 0);
 
-function Openings({ feed, apps, index, onTailor }: { feed: FeedJob[] | null; apps: Application[]; index: Record<string, IndexEntry>; onTailor: (j: FeedJob) => void }) {
+function Openings({ feed, apps, index, onTailor, resumes, onResume }: { feed: FeedJob[] | null; apps: Application[]; index: Record<string, IndexEntry>; onTailor: (j: FeedJob) => void; resumes: Record<string, ReadyResume>; onResume: (jobId: string) => void }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
   const [scope, setScope] = useState<'all' | 'nj' | 'big' | 'unseen' | 'agent' | 'mine'>('all');
   const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
@@ -471,7 +478,7 @@ function Openings({ feed, apps, index, onTailor }: { feed: FeedJob[] | null; app
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
-        ) : <JobRow key={r.id} j={r} onTailor={() => onTailor(r)} draft={index[r.id]} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
+        ) : <JobRow key={r.id} j={r} onTailor={() => onTailor(r)} draft={index[r.id]} ready={readyFor(resumes, r)} onResume={onResume} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
       <p className="mt-2 text-xs text-zinc-500">"Not on the big lists" means the role came straight from the employer's own job board and is not on the GitHub new grad lists most students use. Scout agents also search employer career pages, news, LinkedIn and Handshake for roles the lists miss, marked "agent find" or "via LinkedIn". Roles outside your stack (C++, C#, embedded, clearance...) start in the Skip pile.</p>
