@@ -215,11 +215,11 @@ function markJobApplied(j: FeedJob) {
   trackerMarkApplied(j.id);
 }
 export interface DraftSettings { auto: boolean; threshold: number; perDay: number }
-export const draftSettings = () => getLocal<DraftSettings>('pyforge.draftSettings', { auto: true, threshold: 60, perDay: 3 });
+export const draftSettings = () => getLocal<DraftSettings>('pyforge.draftSettings.v2', { auto: false, threshold: 60, perDay: 3 });
 
 function ReadyQueue({ feed, index, onOpen }: { feed: FeedJob[] | null; index: Record<string, IndexEntry>; onOpen: (j: FeedJob) => void }) {
   const [set, setSet] = useState(draftSettings());
-  const save = (s: DraftSettings) => { setSet(s); setLocal('pyforge.draftSettings', s); };
+  const save = (s: DraftSettings) => { setSet(s); setLocal('pyforge.draftSettings.v2', s); };
   const byId = new Map((feed ?? []).map((j) => [j.id, j]));
   const rows = Object.entries(index).sort((a, b) => b[1].at.localeCompare(a[1].at));
   const open = (id: string, e: IndexEntry) => onOpen(byId.get(id) ?? ({ id, company: e.company, title: e.title, location: '', url: '', tier: 'other' } as FeedJob));

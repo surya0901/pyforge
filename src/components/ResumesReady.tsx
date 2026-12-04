@@ -31,7 +31,7 @@ function ResumeCard({ r, done, onApplied, open: open0 }: { r: ReadyResume; done:
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-zinc-100">{r.company} <span className="font-normal text-zinc-400">· {r.title}</span></p>
-          <p className="text-sm text-zinc-500">{r.location}{r.pay ? ` · ${r.pay}` : ''}{r.posted ? ` · posted ${new Date(r.posted).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</p>
+          <p className="text-sm text-zinc-500">{r.location}{r.pay ? ` · ${r.pay}` : ''}{r.posted ? ` · posted ${new Date(r.posted.length === 10 ? r.posted + 'T12:00' : r.posted).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</p>
         </div>
         <div className="text-right">
           <p className="tnum text-2xl font-bold text-emerald-300">{r.score}<span className="text-sm font-normal text-zinc-500">/100</span></p>
