@@ -86,14 +86,28 @@ async function scoutFinds(): Promise<any[]> { // eslint-disable-line @typescript
   }
 }
 
+/** Ids to drop from older bundled copies: roles that closed or turned out to need 2+ years. Written to 'pyforge/hide'. */
+async function hidden(): Promise<Set<string>> {
+  const db = await getDB();
+  if (!db) return new Set();
+  try {
+    const s = await db.doc('pyforge/hide').get();
+    const list = s.exists ? JSON.parse(String(s.data()?.json ?? '[]')) : [];
+    return new Set(Array.isArray(list) ? list.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 const key = (j: { url?: string; company?: string; title?: string }) => [String(j.url ?? '').split('?')[0].replace(/\/$/, '').toLowerCase(), `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, '')];
 
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
-  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas()]).then(([a, b, c, scout, deltas]) => {
-    const best = [a, b, c].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
+  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden()]).then(([a, b, c, scout, deltas, hide]) => {
+    const pick = [a, b, c].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
+    const best = pick && hide.size ? { ...pick, jobs: pick.jobs.filter((j) => !hide.has(j.id)) } : pick;
     // Live GitHub copy already has everything the hourly deltas carry.
-    const add = best === a ? scout : [...deltas, ...scout];
+    const add = pick === a ? scout : [...deltas, ...scout];
     if (!add.length) return best;
     const seen = new Set((best?.jobs ?? []).flatMap(key));
     const extra = add.filter((j) => {
