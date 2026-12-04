@@ -232,10 +232,24 @@ function AddForm({ form, setForm, add }: { form: { company: string; title: strin
   );
 }
 
+// Hours since posting, only when the employer gave an exact time (date-only postings have no real time).
+const hoursAgo = (j: FeedJob) => {
+  const p = j.posted ?? '';
+  if (!j.postedKnown || !/T\d\d:\d\d/.test(p) || /T(00|12):00(:00)?(\.0+)?Z?$/.test(p)) return null;
+  const h = (Date.now() - Date.parse(p)) / 3600000;
+  return Number.isFinite(h) && h >= 0 ? h : null;
+};
+const dayHeader = (j: FeedJob) => {
+  const d = j.postedKnown ? daysSince(j.posted) : null;
+  if (d == null) return 'Posted date not listed';
+  return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(j.posted!.length === 10 ? `${j.posted}T12:00` : j.posted!).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+};
 const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000)) : null);
 const postedLabel = (j: FeedJob) => {
   const d = j.postedKnown ? daysSince(j.posted) : null;
   if (d == null) return 'Posted date not listed by the employer';
+  const ago = hoursAgo(j);
+  if (ago != null && ago < 24) return `Posted ${ago < 1 ? `${Math.max(1, Math.round(ago * 60))} min ago` : `${Math.floor(ago)}h ago`}`;
   return `Posted ${d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? `${d} days ago` : new Date(j.posted!).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
 };
 
@@ -305,6 +319,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const [company, setCompany] = useState<'any' | 'big' | 'mine' | 'new'>('any');
   const [source, setSource] = useState<'any' | 'hidden' | 'scout'>('any');
   const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
+  const [within, setWithin] = useState<'any' | '1' | '3' | '7'>('any');
   // Company order is kept fixed while you work through the list, so skipping or applying to one
   // role doesn't send that company's other roles somewhere else in the list.
   const frozen = useRef<{ sig: string; order: Map<string, number> } | null>(null);
@@ -334,6 +349,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     .filter((j) => company === 'any' || (company === 'big' ? j.tier !== 'other' : company === 'mine' ? appliedCos.has(normCompany(j.company)) : !appliedCos.has(normCompany(j.company))))
     .filter((j) => source === 'any' || (source === 'scout' ? j.agent : j.onLists === false))
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
+    .filter((j) => { if (within === 'any') return true; const d = j.postedKnown ? daysSince(j.posted) : null; return d != null && d < Number(within); })
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
   // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
   const scored = new Map(filtered.map((j) => [j.id, rank(j, counts)]));
@@ -342,7 +358,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
   for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
-  const rows: (FeedJob | { more: string; company: string; n: number })[] = [];
+  const rows: (FeedJob | { more: string; company: string; n: number } | { day: string })[] = [];
   const toggle = (k: string) => {
     const open = !expanded[k];
     setExpanded({ ...expanded, [k]: open });
@@ -351,12 +367,16 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   };
   const natural: string[] = [];
   for (const j of filtered) { const k = normCompany(j.company); if (!natural.includes(k)) natural.push(k); }
-  const sig = [kind, where, company, source, sort, family, q].join('|');
+  const sig = [kind, where, company, source, sort, family, q, within].join('|');
   if (frozen.current?.sig !== sig) frozen.current = { sig, order: new Map(natural.map((k, i) => [k, i])) };
   const order = frozen.current.order;
   natural.forEach((k, i) => { if (!order.has(k)) order.set(k, natural.length + i); });
   const groups = [...natural].sort((a, b) => order.get(a)! - order.get(b)!);
-  for (const k of groups) {
+  // Newest posted is one flat list in time order (no grouping by company), split by day.
+  if (sort === 'new') {
+    let last = '';
+    for (const j of filtered.slice(0, 300)) { const h = dayHeader(j); if (h !== last) { rows.push({ day: h }); last = h; } rows.push(j); }
+  } else for (const k of groups) {
     const all = byCo.get(k)!;
     const j = all[0];
     const show = expanded[k] ? all : all.slice(0, 2);
@@ -379,6 +399,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <Chips label="Location" value={where} set={setWhere} options={[['any', 'Anywhere'], ['nj', 'New Jersey']]} />
           <Chips label="Company" value={company} set={setCompany} options={[['any', 'Any'], ['big', 'Big companies'], ['new', 'New to me'], ['mine', 'Applied before']]} />
+          <Chips label="Posted" value={within} set={setWithin} options={[['any', 'Any time'], ['1', 'Today'], ['3', 'Last 3 days'], ['7', 'This week']]} />
           <Chips label="Competition" value={source} set={setSource} options={[['any', 'All'], ['hidden', 'Hidden gems'], ['scout', 'Scout finds']]} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -387,12 +408,14 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <span className="ml-2 text-xs text-zinc-500">Sort</span>
           <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
           <span className="ml-auto text-xs text-zinc-500">{filtered.length} roles</span>
-          {(where !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
+          {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
         </div>
       </div>
       {sort === 'best' && <p className="mb-2 text-xs text-zinc-500">Apply from the top down. Fresh roles at big and NJ companies come first, and companies you applied to this month move down.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-        {rows.map((r) => 'more' in r ? (
+        {rows.map((r) => 'day' in r ? (
+          <li key={`day-${r.day}`} className="sticky top-0 z-10 bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-zinc-300">{r.day}</li>
+        ) : 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
         ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
