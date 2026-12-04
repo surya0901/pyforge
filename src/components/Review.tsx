@@ -204,7 +204,7 @@ function Line({ text, label, onChange }: { text: string; label?: string; onChang
   return (
     <div className="flex gap-2 py-0.5">
       {label ? <span className="w-28 shrink-0 pt-1 text-xs font-semibold text-zinc-400">{label}</span> : <span className="pt-1 text-zinc-500">•</span>}
-      <textarea value={v} rows={Math.max(1, Math.ceil(v.length / 95))} onChange={(e) => setV(e.target.value)} onBlur={() => v !== text && onChange(v.trim())}
+      <textarea value={v} rows={Math.max(1, Math.ceil(v.length / 68))} onChange={(e) => setV(e.target.value)} onBlur={() => v !== text && onChange(v.trim())}
         className="w-full resize-none rounded border border-transparent bg-transparent px-1 py-0.5 text-sm leading-snug text-zinc-200 hover:border-zinc-800 focus:border-zinc-700 focus:bg-zinc-950" />
     </div>
   );
