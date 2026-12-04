@@ -2,6 +2,7 @@
 import type { Profile } from './profile';
 import type { Draft } from './engine';
 import { bulletLines } from './text';
+import { deltaPostings, loadFeed } from '../feed';
 
 // ---------- Full posting text (collected hourly with the job list) ----------
 let postings: Promise<Record<string, string>> | null = null;
@@ -15,7 +16,7 @@ async function gz(url: string): Promise<Record<string, string> | null> {
 }
 export function loadPostings(): Promise<Record<string, string>> {
   const gh = /github\.io$/.test(location.hostname) ? `${location.origin}/swe-job-tracker/data/postings.json.gz` : 'https://surya0901.github.io/swe-job-tracker/data/postings.json.gz';
-  postings ??= Promise.all([gz('./postings.json.gz'), gz(gh)]).then(([a, b]) => ({ ...(a ?? {}), ...(b ?? {}) }));
+  postings ??= Promise.all([gz(gh), loadFeed()]).then(([b]) => ({ ...deltaPostings, ...(b ?? {}) }));
   return postings;
 }
 export const FULL_POSTING = 800; // characters; below this we ask you to paste the posting

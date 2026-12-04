@@ -37,6 +37,8 @@ async function fromDb(): Promise<FeedPayload | null> {
  * republishes of the bundled snapshot.
  */
 export const SLOTS = 72;
+/** Full posting text that came with the hourly new roles (for tailoring in the claude.ai copy). */
+export const deltaPostings: Record<string, string> = {};
 async function recentDeltas(): Promise<any[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const db = await getDB();
   if (!db) return [];
@@ -49,6 +51,8 @@ async function recentDeltas(): Promise<any[]> { // eslint-disable-line @typescri
     try {
       for (const j of JSON.parse(String(d.json ?? '[]'))) {
         if (!j?.url || !j?.company) continue;
+        if (typeof j.posting === 'string' && j.posting.length > 200) deltaPostings[j.id] = j.posting;
+        delete j.posting;
         const posted = j.posted || undefined;
         out.push({ ...j, tier: j.tier ?? 'other', jobType: j.jobType === 'internship' ? 'internship' : 'full_time', posted, ageDays: posted ? Math.floor((Date.now() - Date.parse(posted)) / 86400000) : undefined, postedKnown: Boolean(posted), direct: true });
       }

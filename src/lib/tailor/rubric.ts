@@ -37,7 +37,7 @@ export interface ResumeDoc {
 export interface Score { total: number; parts: Record<string, number>; reasons: string[]; missing: string[]; strong: string[] }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function has(text: string, t: Term) {
+export function has(text: string, t: Term) {
   return [t.term, ...(t.aliases ?? [])].some((w) => {
     const a = w.trim().toLowerCase();
     if (!a) return false;

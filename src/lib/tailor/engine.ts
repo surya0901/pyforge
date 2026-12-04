@@ -8,7 +8,7 @@
 import { getDB, getSample } from '../cloud';
 import { getLocal, setLocal } from '../storage';
 import { allSkills, factIndex, type Profile } from './profile';
-import { baseDoc, bulletText, scoreDoc, type Bullet, type Requirements, type ResumeDoc, type Score, type Verify } from './rubric';
+import { baseDoc, bulletText, has, scoreDoc, type Bullet, type Requirements, type ResumeDoc, type Score, type Verify } from './rubric';
 import { fitResume } from './pdf';
 
 export interface JobRef { id: string; company: string; title: string; location: string; url: string; posted?: string; jobType?: string }
@@ -216,14 +216,9 @@ export function validate(g: GenOut, p: Profile, req: Requirements): ResumeDoc {
 /** Requirement terms Surya can support (approved skill or a fact mentions it) but the bullets miss. */
 export function supportedGaps(doc: ResumeDoc, req: Requirements, p: Profile) {
   const bt = bulletText(doc);
-  const facts = [...factIndex(p).values()].map((f) => f.text.toLowerCase()).join('\n');
-  const skills = allSkills(p).map((s) => s.toLowerCase());
-  return [...req.required, ...req.preferred].filter((t) => {
-    const names = [t.term, ...(t.aliases ?? [])].map((x) => x.toLowerCase());
-    const inBullets = names.some((n) => bt.includes(n));
-    const supported = names.some((n) => facts.includes(n) || skills.some((s) => s.includes(n) || n.includes(s.toLowerCase().replace(/\s*\(.*$/, ''))));
-    return !inBullets && supported;
-  });
+  const support = [...[...factIndex(p).values()].map((f) => f.text), ...allSkills(p).map((s) => s.replace(/\s*\(.*\)$/, '')), ...allSkills(p)].join('\n').toLowerCase();
+  const never = p.neverClaim.map((n) => n.toLowerCase());
+  return [...req.required, ...req.preferred].filter((t) => !has(bt, t) && has(support, t) && ![t.term, ...(t.aliases ?? [])].some((a) => never.includes(a.toLowerCase())));
 }
 
 export async function revise(doc: ResumeDoc, req: Requirements, gaps: { term: string }[], p: Profile): Promise<ResumeDoc> {
