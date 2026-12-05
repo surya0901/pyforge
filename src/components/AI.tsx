@@ -9,7 +9,8 @@ import { Button, Card } from './ui';
 
 export function useSample() {
   const [sample, setSample] = useState<SampleFn | null | undefined>(undefined);
-  useEffect(() => { getSample().then(setSample); }, []);
+  // Wrapped: React would treat a bare function as a state updater and call it.
+  useEffect(() => { getSample().then((f) => setSample(() => f)); }, []);
   return sample; // undefined = still checking, null = not available here
 }
 

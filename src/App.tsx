@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -10,6 +10,7 @@ import Coach from './components/Coach';
 import Companies from './components/Companies';
 import Dashboard from './components/Dashboard';
 import DesignStudio from './components/DesignStudio';
+import MockInterview from './components/MockInterview';
 import Flashcards from './components/Flashcards';
 import Practical from './components/Practical';
 import PatternDrill from './components/PatternDrill';
@@ -42,6 +43,7 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
     { id: 'lab', label: 'Build lab', icon: Wrench, key: 'k' },
   ] },
   { name: 'Interview prep', items: [
+    { id: 'mock', label: 'Mock interview', icon: Mic, key: 'i' },
     { id: 'design', label: 'System design', icon: Network, key: 'd' },
     { id: 'cards', label: 'Flashcards', icon: Layers, key: 'f' },
     { id: 'companies', label: 'Companies', icon: Briefcase, key: 'c' },
@@ -202,6 +204,7 @@ export default function App() {
       case 'companies': return <Companies key={company} progress={progress} solved={solved} initial={company} open={open} onLearn={learn} />;
       case 'design': return <DesignStudio key={company} progress={progress} company={company} onResult={onResult} />;
       case 'cards': return <Flashcards key={`${company}-${deck}-${session}`} progress={progress} company={company} initialDeck={deck} onResult={onResult} />;
+      case 'mock': return <MockInterview key={session} />;
       case 'practical': return <Practical key={session} initial={focus} />;
       case 'reference': return <><PageTitle sub="Exact method names and their costs. Open it from anywhere with ? or Ctrl K.">Python reference</PageTitle><div className="max-w-4xl"><ReferenceContent autoFocus /></div></>;
       default: {
