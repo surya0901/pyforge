@@ -29,7 +29,7 @@ interface FeedJob { id: string; company: string; title: string; location: string
 interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string; baseline?: string[]; baselineUntil?: number }
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
-const APP_GOAL = 10;
+const APP_GOAL = 30;
 const PER_COMPANY = 2; // recruiters see every application, so spread them out
 const PATTERN_IDS = new Set(PATTERN_DRILLS.map((p) => p.id));
 
@@ -173,7 +173,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       action: <button onClick={() => open('lab', { focus: labNext.id })} className="link">{labStat === 'new' ? 'Start task' : 'Continue'}</button> },
     { id: 'story', mins: 10, title: 'Behavioral: one STAR story out loud', detail: 'Pick a question on the Companies page, answer it out loud in 2 minutes, then check it.', done: !!state.manual.story, auto: false,
       action: <button onClick={() => open('companies')} className="link">Pick a question</button> },
-    { id: 'apply', mins: 100, title: `Submit ${APP_GOAL} quality applications`, detail: 'About 10 minutes each: read the posting, match 2 or 3 of its keywords in your resume bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
+    { id: 'apply', mins: 150, title: `Submit ${APP_GOAL} applications`, detail: 'About 5 minutes each for most. Spend 10 to 15 on NJ, big company and your list roles: match 2 or 3 of the posting\'s keywords in your bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
       progress: `${Math.min(appliedToday.length, APP_GOAL)}/${APP_GOAL}` },
   ];
   const doneMins = tasks.filter((t) => t.done).reduce((a, t) => a + t.mins, 0);
@@ -261,7 +261,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
           </span>
         </div>
         <div className="mt-2 rounded-md border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm leading-relaxed text-zinc-300">
-          <p className="font-medium text-zinc-100">How today's 10 are picked, and how to apply well</p>
+          <p className="font-medium text-zinc-100">How today's 30 are picked, and how to apply well</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 marker:text-zinc-600">
             <li>New Jersey roles and big companies first, then the newest postings. Most roles get the bulk of their applicants in the first week, so apply the day you see them.</li>
             <li>Internships and full-time roles are separate lists below, and both count toward today's {APP_GOAL}.</li>
