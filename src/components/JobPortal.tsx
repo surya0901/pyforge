@@ -2,7 +2,7 @@ import { CheckCircle2, ExternalLink, Mail, Plus, RefreshCw, Trash2 } from 'lucid
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIMITS, PERSONAL, TRACKS } from '../data/strategy';
 import {
-  funnel, importFromTracker, normCompany, perCompany, portal, removeApp, setStatus, subscribe, syncFromCloud, upsert, weekly,
+  funnel, importFromTracker, normCompany, perCompany, portal, removeApp, setStatus, subscribe, syncFromCloud, upsert, weekly, daily,
   STATUS_LABEL, STATUSES, type Application, type AppStatus, type FeedLite,
 } from '../lib/applications';
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
@@ -43,7 +43,8 @@ const ago = (iso?: string) => {
 export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
   const data = usePortal();
   const f = funnel(Object.values(data.apps));
-  const w = weekly(8, Object.values(data.apps));
+  const [view, setView] = useState<'day' | 'week'>('day');
+  const w: { label: string; count: number; today?: boolean }[] = view === 'day' ? daily(14, Object.values(data.apps)) : weekly(8, Object.values(data.apps));
   const max = Math.max(1, ...w.map((x) => x.count));
   const pct = (n: number) => (f.total ? `${Math.round((n / f.total) * 100)}%` : '–');
   const cells: [string, number | string, string][] = [
@@ -61,11 +62,19 @@ export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
           <div key={label}><div className="tnum text-2xl font-semibold text-zinc-100">{n}</div><div className="text-sm text-zinc-300">{label}</div><div className="text-xs text-zinc-500">{sub}</div></div>
         ))}
       </div>
-      <div className="mt-4 flex h-16 items-end gap-1.5" aria-label="Applications per week">
+      <div className="mt-4 flex items-center gap-2 text-xs">
+        <span className="text-zinc-500">Applied per</span>
+        {(['day', 'week'] as const).map((k) => (
+          <button key={k} onClick={() => setView(k)} className={`rounded-full px-2.5 py-0.5 ${view === k ? 'bg-zinc-100 text-zinc-900' : 'border border-zinc-800 text-zinc-400 hover:border-zinc-600'}`}>{k === 'day' ? 'Day' : 'Week'}</button>
+        ))}
+        <span className="ml-auto text-zinc-500">{view === 'day' ? 'last 14 days' : 'last 8 weeks'}</span>
+      </div>
+      <div className="mt-2 flex h-24 items-end gap-1.5" aria-label={view === 'day' ? 'Applications per day' : 'Applications per week'}>
         {w.map((x) => (
           <div key={x.label} className="flex flex-1 flex-col items-center gap-1">
-            <div className="w-full rounded-sm bg-violet-500/70" style={{ height: `${Math.max(2, (x.count / max) * 48)}px` }} title={`${x.count} applications`} />
-            <span className="text-[10px] text-zinc-500">{x.label}</span>
+            <span className="tnum text-[10px] text-zinc-400">{x.count || ''}</span>
+            <div className={`w-full rounded-sm ${x.today ? 'bg-violet-400' : 'bg-violet-500/70'}`} style={{ height: `${Math.max(2, (x.count / max) * 56)}px` }} title={`${x.count} applications`} />
+            <span className={`whitespace-nowrap text-[10px] ${x.today ? 'font-semibold text-zinc-300' : 'text-zinc-500'}`}>{x.label}</span>
           </div>
         ))}
       </div>

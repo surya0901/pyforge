@@ -238,6 +238,18 @@ export function weekly(n = 8, apps = Object.values(data.apps)) {
   return out;
 }
 
+/** Applications per day for the last n days (local time), oldest first. */
+export function daily(n = 14, apps = Object.values(data.apps)) {
+  const out: { label: string; count: number; today: boolean }[] = [];
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  for (let i = n - 1; i >= 0; i--) {
+    const from = new Date(start); from.setDate(from.getDate() - i);
+    const to = new Date(from); to.setDate(to.getDate() + 1);
+    out.push({ label: i === 0 ? 'Today' : from.toLocaleDateString([], { weekday: 'short', day: 'numeric' }), today: i === 0, count: apps.filter((a) => { const t = new Date(a.appliedAt); return t >= from && t < to; }).length });
+  }
+  return out;
+}
+
 /** Applications per company, for the "don't over-apply" check. */
 export function perCompany(apps = Object.values(data.apps)) {
   const m = new Map<string, { company: string; total: number; last30: number; open: number }>();
