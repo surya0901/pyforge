@@ -22,6 +22,7 @@ import { mismatch, tooSenior, pausedCompanies, skipJob } from '../lib/skips';
 import { loadFeed } from '../lib/feed';
 import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
+import { mockDoneToday, mockNext } from './MockInterview';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
 interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
@@ -129,6 +130,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const nextPick = pickProbs.find((p) => !probDone(p.slug));
   const nextBp = nextPick && BLUEPRINTS.find((b) => b.nc === nextPick.slug);
 
+  const mock = mockNext(); const mockToday = mockDoneToday();
   const labS = labState(); const labNext = nextLabTask(labS); const labStat = taskStatus(labNext, labS);
   const tasks = [
     { id: 'neetcode', mins: 80, title: `Solve today's ${pickProbs.length} NeetCode problems`, done: ncDone >= pickProbs.length || state.manual.neetcode, auto: true, progress: `${ncDone}/${pickProbs.length}`,
@@ -160,8 +162,11 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       action: <button onClick={() => open('oa')} className="link">Open Mock OA</button> },
     { id: 'bugs', mins: 12, title: 'Bug hunter: 3 programs', detail: 'Quant firms grade debugging and edge cases harder than most. Read each program like a reviewer, flag every broken line, aim for under 4 minutes each.', done: bugsToday >= 3 || state.manual.bugs, auto: true,
       action: <button onClick={() => open('bug')} className="link">Start</button>, progress: `${Math.min(bugsToday, 3)}/3` },
-    { id: 'practical', mins: 30, title: `Practical round: ${pracNext.title}, ${pracNext.kind === 'codebase' ? 'step' : 'part'} ${pracNext.partIndex + 1}`, detail: pracNext.kind === 'codebase' ? 'An unfamiliar multi-file project: fix, extend, then speed up, the way Meta and Google now run one coding round.' : 'A class design problem that grows part by part. Write your approach and edge cases first, then try to pass on the first submit.', done: pracToday >= 1 || state.manual.practical, auto: true,
-      action: <button onClick={() => open('practical', { focus: pracNext.id })} className="link">{pracNext.partIndex > 0 ? 'Continue' : 'Start'}</button>, progress: `${Math.min(pracToday, 1)}/1` },
+    mock
+      ? { id: 'mock', mins: 45, title: `Mock interview ${mock.n} of 9: ${mock.title}`, detail: `${mock.why}. Claude interviews you live: mic on, think out loud, the problem grows each part, then you get scored on 5 skills.${mock.tries ? ` You tried this ${mock.tries}x. Redo it and fix what the scorecard said.` : ''}`, done: mockToday >= 1 || state.manual.mock, auto: true,
+        action: <button onClick={() => open('mock', { focus: `${mock.kind}:${mock.id}` })} className="link">{mock.tries ? 'Redo round' : 'Start round'}</button>, progress: `${Math.min(mockToday, 1)}/1` }
+      : { id: 'practical', mins: 30, title: `Practical round: ${pracNext.title}, ${pracNext.kind === 'codebase' ? 'step' : 'part'} ${pracNext.partIndex + 1}`, detail: 'All 9 mock interviews passed. Keep sharp with a practical round.', done: pracToday >= 1 || state.manual.practical, auto: true,
+        action: <button onClick={() => open('practical', { focus: pracNext.id })} className="link">{pracNext.partIndex > 0 ? 'Continue' : 'Start'}</button>, progress: `${Math.min(pracToday, 1)}/1` },
     { id: 'cards', mins: 12, title: `Flashcards: 15 cards from ${deckPick.name}`, detail: `${deckPick.why} Type or say each answer; it gets checked and shows what to study for anything you miss.`, done: cardsToday >= 15 || state.manual.cards, auto: true,
       action: <button onClick={() => open('cards', { deck: deckPick.id })} className="link">Start {deckPick.short}</button>, progress: `${Math.min(cardsToday, 15)}/15` },
     { id: 'lab', mins: 40, title: `Build lab: ${labNext.n}. ${labNext.title}`, detail: labStat === 'built' ? 'Your repo passes the checks. Write the reflection to finish it.' : labStat === 'started' ? 'Keep going: push what you have, then hit Check now.' : `${labNext.why.split('. ')[0]}. Work on your laptop, push to swe-lab, then reflect.`, done: labTouchedToday() || state.manual.lab, auto: true,

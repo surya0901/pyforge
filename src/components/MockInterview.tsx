@@ -1,4 +1,4 @@
-import { Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react';
+import { Check, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DESIGN_PROBLEMS, type DesignProblem } from '../data/design';
 import { COMPANY_NAME } from '../data/meta';
@@ -22,7 +22,32 @@ interface Ev { t: number; who: Who; text: string }
 type Skill = 'concepts' | 'growth' | 'talking' | 'design' | 'fit';
 interface Score { score: number | null; evidence: string; fix: string }
 interface Card5 { scores: Record<Skill, Score>; verdict: string; summary: string; practice: string[] }
-interface Past { id: string; at: number; kind: 'coding' | 'design'; title: string; company: string; minutes: number; card: Card5 }
+interface Past { id: string; at: number; kind: 'coding' | 'design'; probId?: string; title: string; company: string; minutes: number; card: Card5 }
+
+/** The 9 rounds worth doing, in order: 6 coding and 3 design. Two coding, then one design. */
+export const MOCK_PLAN: { kind: 'coding' | 'design'; id: string; company: CompanyId; why: string }[] = [
+  { kind: 'coding', id: 'order-book', company: 'citadel', why: 'The classic Citadel, HRT and Jane Street round' },
+  { kind: 'coding', id: 'rate-limiter', company: 'google', why: 'Shows up at big tech and banks alike' },
+  { kind: 'design', id: 'sd-matching', company: 'citadel', why: 'Design a trading system' },
+  { kind: 'coding', id: 'lru-lfu', company: 'amazon', why: 'The most common problem that grows' },
+  { kind: 'coding', id: 'kv-transactions', company: 'meta', why: 'Clean design when requirements change' },
+  { kind: 'design', id: 'sd-rate', company: 'google', why: 'Distributed rate limiter' },
+  { kind: 'coding', id: 'trade-book', company: 'hrt', why: 'Quant style data handling' },
+  { kind: 'coding', id: 'file-system', company: 'microsoft', why: 'Build a class step by step' },
+  { kind: 'design', id: 'sd-url', company: 'amazon', why: 'The standard design warm up' },
+];
+export const mockHistory = (): Past[] => getLocal(HISTORY, []);
+const titleOf = (k: 'coding' | 'design', id: string) => (k === 'coding' ? PRACTICAL.find((p) => p.id === id)?.title : DESIGN_PROBLEMS.find((p) => p.id === id)?.title) ?? id;
+const runsOf = (k: 'coding' | 'design', id: string, h = mockHistory()) => h.filter((x) => x.kind === k && (x.probId === id || (!x.probId && x.title === titleOf(k, id))));
+/** Passed once every skill the round could show scored 3 or more. */
+const isPass = (p: Past) => Object.values(p.card.scores).every((s) => s.score == null || s.score >= 3);
+export const mockPassed = (k: 'coding' | 'design', id: string, h = mockHistory()) => runsOf(k, id, h).some(isPass);
+export function mockNext(h = mockHistory()) {
+  const i = MOCK_PLAN.findIndex((x) => !mockPassed(x.kind, x.id, h));
+  return i === -1 ? null : { ...MOCK_PLAN[i], n: i + 1, title: titleOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id), tries: runsOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id, h).length };
+}
+export function mockDoneToday(h = mockHistory()) { const d = new Date(); d.setHours(0, 0, 0, 0); return h.filter((x) => x.at >= d.getTime()).length; }
+export const mockPassedCount = (h = mockHistory()) => MOCK_PLAN.filter((x) => mockPassed(x.kind, x.id, h)).length;
 
 const SKILLS: [Skill, string, string][] = [
   ['concepts', 'Concepts, not memorizing', 'Explains why the solution works and what it costs'],
@@ -55,9 +80,10 @@ function parseCard(text: string): Card5 | null {
   } catch { return null; }
 }
 
-export default function MockInterview() {
+export default function MockInterview({ initial }: { initial?: string }) {
   const sample = useSample();
   const [setup, setSetup] = useState<{ kind: 'coding' | 'design'; id: string; company: CompanyId } | null>(null);
+  const [pre, setPre] = useState<{ kind: 'coding' | 'design'; id: string } | undefined>(() => { const [k, id] = (initial ?? '').split(':'); return (k === 'coding' || k === 'design') && id ? { kind: k, id } : undefined; });
   const [history, setHistory] = useState<Past[]>(() => getLocal(HISTORY, []));
   const [open, setOpen] = useState<Past | null>(null);
   const save = (p: Past) => { const h = [p, ...history].slice(0, 40); setHistory(h); setLocal(HISTORY, h); setOpen(p); setSetup(null); };
@@ -71,21 +97,56 @@ export default function MockInterview() {
       <PageTitle sub="Claude plays the interviewer. Keep your mic on and think out loud while you code. Each part adds new requirements, it asks why your answer works, and you get scored on the five things big company interviews check.">Mock interview</PageTitle>
       {sample === null && <Card className="mb-5 p-4 text-sm text-amber-300">The interviewer needs Claude. Open this page on claude.ai and allow Claude access, or add a key under Stats.</Card>}
       {open && <Scorecard p={open} onClose={() => setOpen(null)} />}
-      <Setup onStart={setSetup} />
+      <Plan history={history} onPick={(k, id) => setPre({ kind: k, id })} pre={pre} />
+      <Setup key={pre ? `${pre.kind}:${pre.id}` : 'none'} pre={pre} onStart={setSetup} />
       <Trend history={history} onOpen={setOpen} />
     </div>
   );
 }
 
-function Setup({ onStart }: { onStart: (s: { kind: 'coding' | 'design'; id: string; company: CompanyId }) => void }) {
-  const [kind, setKind] = useState<'coding' | 'design'>('coding');
+function Plan({ history, onPick, pre }: { history: Past[]; onPick: (k: 'coding' | 'design', id: string) => void; pre?: { kind: string; id: string } }) {
+  const next = mockNext(history);
+  return (
+    <Card className="mb-6 p-5">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold text-zinc-100">Start here: 9 rounds</h3>
+        <span className="tnum text-sm text-zinc-500">{mockPassedCount(history)} of 9 passed, one round a day</span>
+      </div>
+      <p className="mb-3 text-sm text-zinc-500">A round counts as passed when every skill scores 3 or more. Scored a 2 somewhere? Redo it a few days later and work on what the scorecard said. The other problems below are optional.</p>
+      <ol className="grid gap-2 sm:grid-cols-3">
+        {MOCK_PLAN.map((x, i) => {
+          const runs = runsOf(x.kind, x.id, history);
+          const ok = runs.some(isPass);
+          const isNext = next?.id === x.id && next.kind === x.kind;
+          const sel = pre?.id === x.id && pre?.kind === x.kind;
+          return (
+            <li key={x.kind + x.id}>
+              <button onClick={() => onPick(x.kind, x.id)} className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left ${sel ? 'border-violet-500 bg-violet-500/10' : isNext ? 'border-violet-500/50' : 'border-zinc-800 hover:border-zinc-600'}`}>
+                <span className={`tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${ok ? 'bg-emerald-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300'}`}>{ok ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-zinc-100">{titleOf(x.kind, x.id)} <span className="font-normal text-zinc-500">{x.kind === 'design' ? 'design' : 'coding'}</span></span>
+                  <span className="block text-xs text-zinc-500">{ok ? 'Passed' : runs.length ? `Tried ${runs.length}x, redo it` : isNext ? `Next up. ${x.why}` : x.why}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
+  );
+}
+
+function Setup({ onStart, pre }: { onStart: (s: { kind: 'coding' | 'design'; id: string; company: CompanyId }) => void; pre?: { kind: 'coding' | 'design'; id: string } }) {
+  const planned = MOCK_PLAN.find((x) => x.kind === pre?.kind && x.id === pre?.id) ?? mockNext() ?? MOCK_PLAN[0];
+  const [kind, setKind] = useState<'coding' | 'design'>(pre?.kind ?? planned.kind);
   const coding = PRACTICAL.filter((p) => p.parts.length >= 2);
   const list = kind === 'coding' ? coding.map((p) => ({ id: p.id, title: p.title, sub: `${p.parts.length} parts, ${p.minutes} min`, companies: p.companies })) : DESIGN_PROBLEMS.map((p) => ({ id: p.id, title: p.title, sub: p.summary, companies: p.companies as string[] }));
-  const [id, setId] = useState(list[0].id);
+  const [id, setId] = useState(pre?.id ?? planned.id);
   const pick = list.find((x) => x.id === id) ?? list[0];
-  const [company, setCompany] = useState<string>(pick.companies[0] ?? 'citadel');
-  useEffect(() => { setId(list[0].id); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!pick.companies.includes(company)) setCompany(pick.companies[0] ?? 'citadel'); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [company, setCompany] = useState<string>(MOCK_PLAN.find((x) => x.id === pick.id)?.company ?? pick.companies[0] ?? 'citadel');
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setId(list[0].id); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const pc = MOCK_PLAN.find((x) => x.id === pick.id)?.company; if (pc) setCompany(pc); else if (!pick.companies.includes(company)) setCompany(pick.companies[0] ?? 'citadel'); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cos = Array.from(new Set([...pick.companies, 'citadel', 'hrt', 'janestreet', 'google', 'meta', 'amazon', 'goldman', 'jpmorgan'])).filter((c) => c in COMPANY_NAME);
   return (
     <Card className="mb-6 p-5">
@@ -247,7 +308,7 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
       const r = await sample(prompt, { cache: false });
       const card = parseCard(r.text);
       if (!card) { add('note', 'The scorecard came back unreadable. Press End again to retry.'); setPhase('fit'); return; }
-      onDone({ id: `${Date.now()}`, at: Date.now(), kind, title: prob.title, company: co, minutes: mins, card });
+      onDone({ id: `${Date.now()}`, at: Date.now(), kind, probId: prob.id, title: prob.title, company: co, minutes: mins, card });
     } catch { add('note', 'Could not reach Claude for the scorecard. Press End again to retry.'); setPhase('fit'); }
     finally { setBusy(false); }
   };

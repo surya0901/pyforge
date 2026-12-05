@@ -204,7 +204,7 @@ export default function App() {
       case 'companies': return <Companies key={company} progress={progress} solved={solved} initial={company} open={open} onLearn={learn} />;
       case 'design': return <DesignStudio key={company} progress={progress} company={company} onResult={onResult} />;
       case 'cards': return <Flashcards key={`${company}-${deck}-${session}`} progress={progress} company={company} initialDeck={deck} onResult={onResult} />;
-      case 'mock': return <MockInterview key={session} />;
+      case 'mock': return <MockInterview key={`${focus}-${session}`} initial={focus} />;
       case 'practical': return <Practical key={session} initial={focus} />;
       case 'reference': return <><PageTitle sub="Exact method names and their costs. Open it from anywhere with ? or Ctrl K.">Python reference</PageTitle><div className="max-w-4xl"><ReferenceContent autoFocus /></div></>;
       default: {
