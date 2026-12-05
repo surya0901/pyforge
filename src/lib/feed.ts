@@ -72,7 +72,8 @@ async function scoutFinds(): Promise<any[]> { // eslint-disable-line @typescript
     return (Array.isArray(list) ? list : [])
       .filter((f) => f?.company && f?.title && /^https?:/.test(f?.url ?? '') && (!f.found || now - Date.parse(f.found) < 45 * 86400000))
       .map((f) => {
-        const posted = f.posted && !Number.isNaN(Date.parse(f.posted)) ? new Date(f.posted).toISOString() : undefined;
+        const raw = typeof f.posted === 'string' && /^\d{4}-\d\d-\d\d$/.test(f.posted) ? `${f.posted}T12:00` : f.posted; // date only: noon local, so it isn't shown as the day before
+        const posted = raw && !Number.isNaN(Date.parse(raw)) ? new Date(raw).toISOString() : undefined;
         return {
           id: `scout:${f.url}`, company: f.company, title: f.title, location: f.location ?? '', url: f.url, posted,
           ageDays: posted ? Math.floor((now - Date.parse(posted)) / 86400000) : undefined,

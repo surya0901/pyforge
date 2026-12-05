@@ -325,6 +325,12 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const frozen = useRef<{ sig: string; order: Map<string, number> } | null>(null);
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
+  // Scout finds since the last time you opened Openings (the ones the scout emails you about).
+  const [lastVisit] = useState(() => {
+    let prev = '';
+    try { prev = localStorage.getItem('pyforge.openings.lastVisit') ?? ''; localStorage.setItem('pyforge.openings.lastVisit', new Date().toISOString()); } catch { /* storage off */ }
+    return prev || new Date(Date.now() - 86400000).toISOString();
+  });
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [, bump] = useState(0);
   const skips = skipPile();
@@ -342,6 +348,8 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     bump((x) => x + 1);
   };
   const usable = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
+  const scoutNew = usable.filter((j) => j.agent && (j.found ?? '') > lastVisit);
+  const showScout = () => { setSource('scout'); setSort('new'); setWithin('any'); setWhere('any'); setCompany('any'); setFamily('all'); setQ(''); setKind(scoutNew.some((j) => (j.jobType ?? 'full_time') === 'full_time') ? 'full_time' : 'internship'); };
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
   const filtered = usable
     .filter((j) => (j.jobType ?? 'full_time') === kind)
@@ -400,7 +408,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <Chips label="Location" value={where} set={setWhere} options={[['any', 'Anywhere'], ['nj', 'New Jersey']]} />
           <Chips label="Company" value={company} set={setCompany} options={[['any', 'Any'], ['big', 'Big companies'], ['new', 'New to me'], ['mine', 'Applied before']]} />
           <Chips label="Posted" value={within} set={setWithin} options={[['any', 'Any time'], ['1', 'Today'], ['3', 'Last 3 days'], ['7', 'This week']]} />
-          <Chips label="Competition" value={source} set={setSource} options={[['any', 'All'], ['hidden', 'Hidden gems'], ['scout', 'Scout finds']]} />
+          <Chips label="Competition" value={source} set={setSource} options={[['any', 'All'], ['hidden', 'Hidden gems'], ['scout', `Scout finds ${usable.filter((j) => j.agent).length}`]]} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-xs text-zinc-500">Role</span>
@@ -411,6 +419,11 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
         </div>
       </div>
+      {scoutNew.length > 0 && source !== 'scout' && (
+        <button onClick={showScout} className="mb-3 w-full rounded-lg border border-violet-500/40 bg-violet-500/10 px-4 py-2.5 text-left text-sm text-violet-200 hover:bg-violet-500/20">
+          {scoutNew.length} new scout finds since you last looked ({scoutNew.filter((j) => j.isNJ).length} in NJ). These are the roles from your scout emails. Show them
+        </button>
+      )}
       {sort === 'best' && <p className="mb-2 text-xs text-zinc-500">Apply from the top down. Fresh roles at big and NJ companies come first, and companies you applied to this month move down.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'day' in r ? (
