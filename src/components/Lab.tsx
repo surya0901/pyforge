@@ -26,6 +26,10 @@ export function taskStatus(t: LabTask, s: LabState): LabStatus {
 }
 export function nextLabTask(s = labState()): LabTask {
   const st = (t: LabTask) => taskStatus(t, s);
+  // C and C++ first: it closes the biggest gap in the roles you want.
+  const ready = (t: LabTask) => st(t) !== 'done' && (t.needs ?? []).every((n) => st(LAB_BY_ID[n]) === 'done' || st(LAB_BY_ID[n]) === 'built');
+  const cpp = LAB.find((t) => t.track === 'cpp' && ready(t));
+  if (cpp) return cpp;
   return LAB.find((t) => st(t) !== 'done' && (t.needs ?? []).every((n) => st(LAB_BY_ID[n]) === 'done' || st(LAB_BY_ID[n]) === 'built')) ?? LAB.find((t) => st(t) !== 'done') ?? LAB[LAB.length - 1];
 }
 export const labTouchedToday = () => (labState().activity ?? []).includes(today());

@@ -5,7 +5,7 @@
  * cloud, AI engineering (LLM APIs, RAG, agents, MCP, evals), and reading and checking code, AI written code included.
  */
 
-export type TrackId = 'core' | 'systems' | 'backend' | 'cloud' | 'ai' | 'craft';
+export type TrackId = 'core' | 'cpp' | 'systems' | 'backend' | 'cloud' | 'ai' | 'craft';
 
 export interface LabCheck { label: string; path: RegExp }
 export interface LabTask {
@@ -28,6 +28,7 @@ export interface LabTask {
 
 export const TRACKS: Record<TrackId, { name: string; blurb: string }> = {
   core: { name: 'Engineering foundations', blurb: 'Git, the shell, tests and SQL: what every team assumes you know on day one.' },
+  cpp: { name: 'C and C++', blurb: 'Real C and C++ you can put on your resume: memory, ownership, the STL, a C++ order book and threads. What HRT, Citadel, Nvidia and most systems teams ask for.' },
   systems: { name: 'Performance and systems', blurb: 'Concurrency, networking and profiling: the "under the hood" depth HRT, Citadel and Jane Street onsites probe.' },
   backend: { name: 'Backend services', blurb: 'Build and ship a real API with a database, the way most new grad work looks.' },
   cloud: { name: 'Cloud and DevOps', blurb: 'Containers, CI, deploying, infrastructure as code. Cloud skills are what new SWE hires are being hired for.' },
@@ -38,6 +39,103 @@ export const TRACKS: Record<TrackId, { name: string; blurb: string }> = {
 const f = (folder: string, re: string) => new RegExp(`^${folder}/${re}`, 'i');
 
 export const LAB: LabTask[] = [
+  // ── C and C++ ──
+  {
+    id: 'lab-c', n: 30, track: 'cpp', title: 'C refresher: a growable array, checked by AddressSanitizer', mins: 120, folder: '30-c',
+    why: 'C is on your resume, so expect pointer and memory questions. Writing your own dynamic array with malloc, realloc and free, then proving it leak free, is the fastest way to make that solid.',
+    build: [
+      'No swe-lab repo yet? Create a public GitHub repo named swe-lab first and clone it (task 1 covers this).',
+      'In 30-c, write vec.h and vec.c: a struct with int *data, size_t len, size_t cap, and functions vec_init, vec_push (doubles cap with realloc when full), vec_get (bounds checked), vec_free.',
+      'Write test_vec.c with assert based tests: push 1,000,000 values, check every value, check vec_get out of range returns an error, free everything.',
+      'Add a Makefile with a test target that compiles with -Wall -Wextra -g -fsanitize=address,undefined and runs the tests.',
+      'Break it on purpose once (free twice, or read past the end), run it, and paste what AddressSanitizer printed into NOTES.md with your explanation. Then fix it.',
+    ],
+    checks: [{ label: '30-c/vec.c', path: f('30-c', 'vec\\.c$') }, { label: '30-c/test_vec.c', path: f('30-c', 'test.*\\.c$') }, { label: '30-c/Makefile', path: f('30-c', 'makefile$') }, { label: '30-c/NOTES.md', path: f('30-c', 'notes\\.md$') }],
+    learn: [
+      { label: 'Beej\'s Guide to C: pointers and memory', url: 'https://beej.us/guide/bgc/html/split/pointers.html' },
+      { label: 'AddressSanitizer (clang docs)', url: 'https://clang.llvm.org/docs/AddressSanitizer.html' },
+      { label: 'realloc (cppreference)', url: 'https://en.cppreference.com/w/c/memory/realloc' },
+    ],
+    reflect: ['Why does doubling the capacity give amortized O(1) push?', 'What did AddressSanitizer catch, and how would you have found that bug without it?', 'What happens to old pointers into data after realloc moves the block?'],
+    interview: ['What is the difference between the stack and the heap?', 'What is a memory leak and how do you find one?', 'Why can realloc invalidate pointers?'],
+    resume: 'Implemented a dynamic array in C with amortized O(1) growth, assert based tests and AddressSanitizer and UBSan checks in the build.',
+  },
+  {
+    id: 'lab-cpp-basics', n: 31, track: 'cpp', title: 'First C++ tool: CMake, classes and the STL, with tests', mins: 150, folder: '31-cpp-basics', needs: ['lab-c'],
+    why: 'Modern C++ looks nothing like C with classes. A small real tool built with CMake, std::string, std::vector and std::unordered_map, plus a test framework, is the baseline every C++ team expects.',
+    build: [
+      'In 31-cpp-basics, write a command line tool wordfreq: read a text file, count words case insensitively with std::unordered_map<std::string, int>, print the top N sorted with std::sort and a lambda.',
+      'Split it into wordfreq.hpp and wordfreq.cpp (a WordCounter class with add_line and top) and main.cpp.',
+      'Add CMakeLists.txt (C++20, -Wall -Wextra) and tests in test_wordfreq.cpp using GoogleTest or Catch2 (FetchContent), registered with ctest.',
+      'Build with cmake -B build && cmake --build build && ctest --test-dir build. Note in README.md how to build and run it.',
+    ],
+    checks: [{ label: '31-cpp-basics/CMakeLists.txt', path: f('31-cpp-basics', 'cmakelists\\.txt$') }, { label: 'a .hpp header', path: f('31-cpp-basics', '.*\\.(hpp|h)$') }, { label: 'a test_*.cpp file', path: f('31-cpp-basics', '(.*/)?test_.*\\.cpp$') }, { label: '31-cpp-basics/README.md', path: f('31-cpp-basics', 'readme\\.md$') }],
+    learn: [
+      { label: 'learncpp.com (chapters on classes and the STL)', url: 'https://www.learncpp.com/' },
+      { label: 'CMake tutorial (official)', url: 'https://cmake.org/cmake/help/latest/guide/tutorial/index.html' },
+      { label: 'GoogleTest quickstart with CMake', url: 'https://google.github.io/googletest/quickstart-cmake.html' },
+    ],
+    reflect: ['What surprised you most coming from Python and Java?', 'Why pass std::string by const reference into add_line?', 'What does the header and source split buy you?'],
+    interview: ['When would you use std::map instead of std::unordered_map?', 'What is the difference between a reference and a pointer?', 'Walk me through what happens when you compile and link a two file C++ program.'],
+    resume: 'Built a C++20 command line text analytics tool with CMake, the STL and GoogleTest unit tests run through ctest.',
+  },
+  {
+    id: 'lab-cpp-memory', n: 32, track: 'cpp', title: 'Ownership in C++: write your own Vector<T>', mins: 180, folder: '32-cpp-memory', needs: ['lab-cpp-basics'],
+    why: 'RAII, the rule of five, move semantics and smart pointers are the questions HRT, Citadel and Nvidia ask most in C++ screens. Building a container yourself is how they stop being vocabulary.',
+    build: [
+      'In 32-cpp-memory, write a template Vector<T> in vector.hpp that owns a raw buffer: push_back, operator[], size, and growth by doubling.',
+      'Implement the rule of five: destructor, copy constructor, copy assignment (copy and swap), move constructor and move assignment marked noexcept.',
+      'Write tests that count copies and moves with a tracking type, and prove that push_back(std::move(x)) moves instead of copying.',
+      'Add smart_ptrs.cpp showing std::unique_ptr ownership transfer and a std::shared_ptr cycle fixed with std::weak_ptr. Run everything with -fsanitize=address.',
+    ],
+    checks: [{ label: '32-cpp-memory/vector.hpp', path: f('32-cpp-memory', 'vector\\.hpp$') }, { label: 'a test_*.cpp file', path: f('32-cpp-memory', '(.*/)?test_.*\\.cpp$') }, { label: 'smart_ptrs.cpp', path: f('32-cpp-memory', 'smart.*\\.cpp$') }, { label: 'CMakeLists.txt', path: f('32-cpp-memory', 'cmakelists\\.txt$') }],
+    learn: [
+      { label: 'Rule of three, five, zero (cppreference)', url: 'https://en.cppreference.com/w/cpp/language/rule_of_three' },
+      { label: 'Move semantics (learncpp)', url: 'https://www.learncpp.com/cpp-tutorial/introduction-to-smart-pointers-move-semantics/' },
+      { label: 'CppCon: Back to Basics, move semantics', url: 'https://www.youtube.com/results?search_query=cppcon+back+to+basics+move+semantics' },
+    ],
+    reflect: ['Why should the move constructor be noexcept, and what does std::vector do if it is not?', 'What bug would you get without copy and swap in copy assignment?', 'When would you pick shared_ptr over unique_ptr, and what does it cost?'],
+    interview: ['Explain RAII.', 'What is the difference between std::move and actually moving?', 'What is the rule of five?', 'How does a shared_ptr know when to delete?'],
+    resume: 'Implemented a generic C++ container with the rule of five, noexcept move semantics and tests that verify copy and move counts.',
+  },
+  {
+    id: 'lab-cpp-book', n: 33, track: 'cpp', title: 'C++ order book: tested, benchmarked, in CI', mins: 240, folder: '33-cpp-orderbook', needs: ['lab-cpp-memory'], ci: true,
+    why: 'This is the project that lets you write C++ on your resume and defend it at Citadel or HRT. Same problem as mock interview round 1, so you will know it cold in both languages.',
+    build: [
+      'In 33-cpp-orderbook, build OrderBook with add, cancel, best_bid, best_ask and price time matching. Use std::map<int, std::list<Order>> per side plus std::unordered_map<id, iterator> for O(1) cancel.',
+      'Write tests for every edge case: empty book, partial fills, cancel after fill, many orders at one price, crossing orders.',
+      'Write bench.cpp that replays 1,000,000 random orders and cancels, built with -O2, and prints orders per second. Compare with your Python version from Practical rounds or lab 24 in PERF.md.',
+      'Add a GitHub Actions workflow that builds with CMake and runs ctest on every push, so it shows a green check.',
+    ],
+    checks: [{ label: 'order book source (.cpp or .hpp)', path: f('33-cpp-orderbook', '(.*/)?(order_?book|book)\\.(cpp|hpp|h)$') }, { label: 'a test_*.cpp file', path: f('33-cpp-orderbook', '(.*/)?test_.*\\.cpp$') }, { label: 'bench.cpp', path: f('33-cpp-orderbook', '(.*/)?bench.*\\.cpp$') }, { label: 'PERF.md', path: f('33-cpp-orderbook', 'perf\\.md$') }, { label: 'a workflow in .github/workflows', path: /^\.github\/workflows\/.*\.ya?ml$/ }],
+    learn: [
+      { label: 'std::map (cppreference)', url: 'https://en.cppreference.com/w/cpp/container/map' },
+      { label: 'Iterator invalidation rules (cppreference containers)', url: 'https://en.cppreference.com/w/cpp/container' },
+      { label: 'HRT: how to prepare for the SWE interview', url: 'https://www.hudsonrivertrading.com/?p=10041' },
+    ],
+    reflect: ['Why does storing std::list iterators make cancel O(1), and why would a vector break that?', 'How much faster was C++ than Python, and where does the difference come from?', 'What would you change for lower latency (memory pools, flat structures, avoiding allocation)?'],
+    interview: ['Design an order book. Which containers and why?', 'Which operations invalidate iterators for list, vector and map?', 'How would you make this faster still?', 'How do you test something that handles real money?'],
+    resume: 'Built a price time priority limit order book in C++20 (O(1) cancel, GoogleTest coverage, GitHub Actions CI), benchmarked at N million orders per second, about Kx faster than the Python version.',
+  },
+  {
+    id: 'lab-cpp-threads', n: 34, track: 'cpp', title: 'Threads in C++: a thread safe queue', mins: 150, folder: '34-cpp-threads', needs: ['lab-cpp-memory'],
+    why: 'Concurrency is the other half of systems interviews. A producer consumer queue with std::mutex and std::condition_variable, proven race free with ThreadSanitizer, covers most of what gets asked.',
+    build: [
+      'In 34-cpp-threads, write a bounded BlockingQueue<T> with push (waits when full), pop (waits when empty) and close, using std::mutex and std::condition_variable.',
+      'Write a test with 4 producers and 4 consumers moving 1,000,000 items, checking that every item arrives exactly once.',
+      'Build once with -fsanitize=thread and record that it is clean. Then remove the lock from one method, show the race TSan reports, and explain it in NOTES.md.',
+      'Compare against a std::atomic counter version of a simple counter and record timings in NOTES.md.',
+    ],
+    checks: [{ label: 'a queue header', path: f('34-cpp-threads', '(.*/)?.*queue.*\\.(hpp|h)$') }, { label: 'a test_*.cpp file', path: f('34-cpp-threads', '(.*/)?test_.*\\.cpp$') }, { label: '34-cpp-threads/NOTES.md', path: f('34-cpp-threads', 'notes\\.md$') }],
+    learn: [
+      { label: 'std::condition_variable (cppreference)', url: 'https://en.cppreference.com/w/cpp/thread/condition_variable' },
+      { label: 'ThreadSanitizer (clang docs)', url: 'https://clang.llvm.org/docs/ThreadSanitizer.html' },
+      { label: 'C++ Concurrency in Action, chapter 4 notes', url: 'https://www.manning.com/books/c-plus-plus-concurrency-in-action-second-edition' },
+    ],
+    reflect: ['Why must wait() be called in a loop or with a predicate?', 'What race did TSan find when you removed the lock?', 'When is an atomic enough and when do you need a mutex?'],
+    interview: ['What is a data race versus a race condition?', 'What is a spurious wakeup?', 'How do you avoid deadlock with two locks?'],
+    resume: 'Implemented a bounded thread safe queue in C++ with std::mutex and std::condition_variable, verified race free with ThreadSanitizer under 8 concurrent threads.',
+  },
   // ── Foundations ──
   {
     id: 'lab-git', n: 1, track: 'core', title: 'Set up swe-lab with a real Git workflow', mins: 45, folder: '01-git',

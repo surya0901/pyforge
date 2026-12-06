@@ -29,7 +29,11 @@ interface FeedJob { id: string; company: string; title: string; location: string
 interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string; baseline?: string[]; baselineUntil?: number }
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
-const APP_GOAL = 30;
+// Weekdays are the main grind, Saturday trades some applications for a long build block, Sunday is light.
+const DOW = new Date().getDay(); // 0 Sunday ... 6 Saturday
+const SAT = DOW === 6, SUN = DOW === 0;
+const CPP_DAY = DOW === 2 || DOW === 4 || SUN; // C and C++ drills on Tuesday, Thursday and Sunday
+const APP_GOAL = SAT ? 20 : SUN ? 15 : 30;
 const PER_COMPANY = 2; // recruiters see every application, so spread them out
 const PATTERN_IDS = new Set(PATTERN_DRILLS.map((p) => p.id));
 
@@ -110,7 +114,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const finderSessionToday = finderSessionsDone().some((t) => t >= start.getTime()) || finderCountToday(progress, start.getTime()) >= 10;
   const sessionNow = finderSessionNow();
   const cardsToday = seenToday((id) => id.startsWith('fc-'));
-  const bugsToday = seenToday((id) => id.startsWith('bug-'));
+  const bugsToday = seenToday((id) => id.startsWith(CPP_DAY ? 'cbug-' : 'bug-'));
   const pracToday = practicalPartsToday();
   const pracNext = nextRound();
   const oaToday = getLocal<{ at: number }[]>('pyforge.oa.history', []).filter((h) => h.at >= start.getTime()).length;
@@ -118,7 +122,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const lessonChecks = lesson.check.filter((_, i) => progress.lessons?.[lesson.id]?.checks?.[i]).length;
   // Opening the lesson isn't enough: it counts once every quick check is passed.
   const lessonDone = lessonChecks === lesson.check.length;
-  const deckPick = useMemo(() => pickDeck(progress, state.deck), [state.deck]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deckPick = useMemo(() => pickDeck(progress, state.deck ?? (CPP_DAY && !SUN ? 'cpp-systems' : undefined)), [state.deck]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!state.deck) save({ ...state, deck: deckPick.id }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pickProbs = picks.map((s) => NEETCODE.find((p) => p.slug === s)!).filter(Boolean);
   // A problem counts as done once it passes here or shows as solved on NeetCode (the sync can lag up to an hour).
@@ -133,7 +137,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const mock = mockNext(); const mockToday = mockDoneToday();
   const labS = labState(); const labNext = nextLabTask(labS); const labStat = taskStatus(labNext, labS);
   const tasks = [
-    { id: 'neetcode', mins: 80, title: `Solve today's ${pickProbs.length} NeetCode problems`, done: ncDone >= pickProbs.length || state.manual.neetcode, auto: true, progress: `${ncDone}/${pickProbs.length}`,
+    { id: 'neetcode', days: [1, 2, 3, 4, 5, 6], mins: 80, title: `Solve today's ${pickProbs.length} NeetCode problems`, done: ncDone >= pickProbs.length || state.manual.neetcode, auto: true, progress: `${ncDone}/${pickProbs.length}`,
       detail: (
         <span className="block">
           <span className="block">Next in NeetCode's roadmap order. For each one: write your plan and code it here (hints, checks, speed test), then type it again from memory on NeetCode and submit. That second time is your blind pass.</span>
@@ -154,28 +158,28 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
         </span>
       ),
       action: nextPick ? (nextBp ? <button onClick={() => open('blueprint', { focus: nextBp.id })} className="link">Start {nextPick.name}</button> : <a href={nextPick.url} target="_blank" rel="noreferrer" className="link">Open {nextPick.name}</a>) : null },
-    { id: 'lesson', mins: 15, title: `Learn the pattern: ${lesson.name}`, detail: 'Read the lesson, watch one of its linked videos, then pass every quick check question.', done: lessonDone || state.manual.lesson, auto: true, progress: `${lessonChecks}/${lesson.check.length} checks`,
+    { id: 'lesson', days: [1, 2, 3, 4, 5], mins: 15, title: `Learn the pattern: ${lesson.name}`, detail: 'Read the lesson, watch one of its linked videos, then pass every quick check question.', done: lessonDone || state.manual.lesson, auto: true, progress: `${lessonChecks}/${lesson.check.length} checks`,
       action: <button onClick={() => onLearn(lesson.id)} className="link">Read lesson</button> },
-    { id: 'finder', mins: 15, title: 'Pattern finder: one session', detail: finderSessionToday ? 'Done: you finished a full session today.' : sessionNow && sessionNow.pos > 0 ? `You're ${sessionNow.pos} of ${sessionNow.len} questions into your session. Finish it to tick this.` : `One session is ${sessionNow?.len ?? 10} questions, with a stopwatch report at the end.`, done: finderSessionToday || state.manual.finder, auto: true,
+    { id: 'finder', days: [1, 2, 3, 4, 5], mins: 15, title: 'Pattern finder: one session', detail: finderSessionToday ? 'Done: you finished a full session today.' : sessionNow && sessionNow.pos > 0 ? `You're ${sessionNow.pos} of ${sessionNow.len} questions into your session. Finish it to tick this.` : `One session is ${sessionNow?.len ?? 10} questions, with a stopwatch report at the end.`, done: finderSessionToday || state.manual.finder, auto: true,
       action: <button onClick={() => open('pattern')} className="link">{sessionNow && sessionNow.pos > 0 && !finderSessionToday ? 'Continue' : 'Start'}</button>, progress: finderSessionToday ? '1/1 session' : `${sessionNow?.pos ?? 0}/${sessionNow?.len ?? 10}` },
-    { id: 'oa', mins: 25, title: 'Mock OA: one timed set', detail: 'The 20 minute debugging section on weekdays, a full 2 problem OA on weekends.', done: oaToday > 0 || state.manual.oa, auto: true,
+    { id: 'oa', days: [6], mins: 50, title: 'Mock OA: a full timed OA', detail: 'Saturday only: the full 2 problem OA under real time limits. The daily mock interview covers the rest during the week.', done: oaToday > 0 || state.manual.oa, auto: true,
       action: <button onClick={() => open('oa')} className="link">Open Mock OA</button> },
-    { id: 'bugs', mins: 12, title: 'Bug hunter: 3 programs', detail: 'Quant firms grade debugging and edge cases harder than most. Read each program like a reviewer, flag every broken line, aim for under 4 minutes each.', done: bugsToday >= 3 || state.manual.bugs, auto: true,
-      action: <button onClick={() => open('bug')} className="link">Start</button>, progress: `${Math.min(bugsToday, 3)}/3` },
+    { id: 'bugs', days: [0, 1, 2, 3, 4, 5], mins: 12, title: CPP_DAY ? 'C and C++ bug hunter: 3 programs' : 'Bug hunter: 3 programs', detail: CPP_DAY ? 'Dangling references, use after move, iterator invalidation, overflow, data races: the bugs C++ interviewers expect you to spot on sight.' : 'Quant firms grade debugging and edge cases harder than most. Read each program like a reviewer, flag every broken line, aim for under 4 minutes each.', done: bugsToday >= 3 || state.manual.bugs, auto: true,
+      action: <button onClick={() => open('bug', CPP_DAY ? { focus: 'cpp' } : {})} className="link">Start</button>, progress: `${Math.min(bugsToday, 3)}/3` },
     mock
-      ? { id: 'mock', mins: 45, title: `Mock interview ${mock.n} of 9: ${mock.title}`, detail: `${mock.why}. Claude interviews you live: mic on, think out loud, the problem grows each part, then you get scored on 5 skills.${mock.tries ? ` You tried this ${mock.tries}x. Redo it and fix what the scorecard said.` : ''}`, done: mockToday >= 1 || state.manual.mock, auto: true,
+      ? { id: 'mock', days: [1, 2, 3, 4, 5, 6], mins: 45, title: `Mock interview ${mock.n} of 9: ${mock.title}`, detail: `${mock.why}. Claude interviews you live: mic on, think out loud, the problem grows each part, then you get scored on 5 skills.${mock.tries ? ` You tried this ${mock.tries}x. Redo it and fix what the scorecard said.` : ''}`, done: mockToday >= 1 || state.manual.mock, auto: true,
         action: <button onClick={() => open('mock', { focus: `${mock.kind}:${mock.id}` })} className="link">{mock.tries ? 'Redo round' : 'Start round'}</button>, progress: `${Math.min(mockToday, 1)}/1` }
-      : { id: 'practical', mins: 30, title: `Practical round: ${pracNext.title}, ${pracNext.kind === 'codebase' ? 'step' : 'part'} ${pracNext.partIndex + 1}`, detail: 'All 9 mock interviews passed. Keep sharp with a practical round.', done: pracToday >= 1 || state.manual.practical, auto: true,
+      : { id: 'practical', days: [1, 2, 3, 4, 5, 6], mins: 30, title: `Practical round: ${pracNext.title}, ${pracNext.kind === 'codebase' ? 'step' : 'part'} ${pracNext.partIndex + 1}`, detail: 'All 9 mock interviews passed. Keep sharp with a practical round.', done: pracToday >= 1 || state.manual.practical, auto: true,
         action: <button onClick={() => open('practical', { focus: pracNext.id })} className="link">{pracNext.partIndex > 0 ? 'Continue' : 'Start'}</button>, progress: `${Math.min(pracToday, 1)}/1` },
     { id: 'cards', mins: 12, title: `Flashcards: 15 cards from ${deckPick.name}`, detail: `${deckPick.why} Type or say each answer; it gets checked and shows what to study for anything you miss.`, done: cardsToday >= 15 || state.manual.cards, auto: true,
       action: <button onClick={() => open('cards', { deck: deckPick.id })} className="link">Start {deckPick.short}</button>, progress: `${Math.min(cardsToday, 15)}/15` },
-    { id: 'lab', mins: 40, title: `Build lab: ${labNext.n}. ${labNext.title}`, detail: labStat === 'built' ? 'Your repo passes the checks. Write the reflection to finish it.' : labStat === 'started' ? 'Keep going: push what you have, then hit Check now.' : `${labNext.why.split('. ')[0]}. Work on your laptop, push to swe-lab, then reflect.`, done: labTouchedToday() || state.manual.lab, auto: true,
+    { id: 'lab', days: [1, 2, 3, 4, 5, 6], mins: SAT ? 90 : 30, title: `${labNext.track === 'cpp' ? 'C++ project' : 'Build lab'}: ${labNext.title}`, detail: `${SAT ? 'Saturday long block. ' : '30 minutes of real progress counts. '}${labStat === 'built' ? 'Your repo passes the checks. Write the reflection to finish it.' : labStat === 'started' ? 'Keep going: push what you have, then hit Check now.' : `${labNext.why.split('. ')[0]}. Work on your laptop, push to swe-lab, then reflect.`}`, done: labTouchedToday() || state.manual.lab, auto: true,
       action: <button onClick={() => open('lab', { focus: labNext.id })} className="link">{labStat === 'new' ? 'Start task' : 'Continue'}</button> },
-    { id: 'story', mins: 10, title: 'Behavioral: one STAR story out loud', detail: 'Pick a question on the Companies page, answer it out loud in 2 minutes, then check it.', done: !!state.manual.story, auto: false,
+    { id: 'story', days: [0, 6], mins: 10, title: 'Behavioral: one STAR story out loud', detail: 'Pick a question on the Companies page, answer it out loud in 2 minutes, then check it.', done: !!state.manual.story, auto: false,
       action: <button onClick={() => open('companies')} className="link">Pick a question</button> },
-    { id: 'apply', mins: 150, title: `Submit ${APP_GOAL} applications`, detail: 'About 5 minutes each for most. Spend 10 to 15 on NJ, big company and your list roles: match 2 or 3 of the posting\'s keywords in your bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
+    { id: 'apply', mins: APP_GOAL * 5, title: `Submit ${APP_GOAL} applications`, detail: 'About 5 minutes each for most. Spend 10 to 15 on NJ, big company and your list roles: match 2 or 3 of the posting\'s keywords in your bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
       progress: `${Math.min(appliedToday.length, APP_GOAL)}/${APP_GOAL}` },
-  ];
+  ].filter((t) => !('days' in t) || !t.days || (t.days as number[]).includes(DOW));
   const doneMins = tasks.filter((t) => t.done).reduce((a, t) => a + t.mins, 0);
   const totalMins = tasks.reduce((a, t) => a + t.mins, 0);
   const doneCount = tasks.filter((t) => t.done).length;
@@ -231,6 +235,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
         <span className="tnum text-sm text-zinc-400"><Clock size={13} className="mr-1 inline" />{hrs(totalMins - doneMins)} left of about {hrs(totalMins)} · {doneCount}/{tasks.length} done</span>
       </div>
       <p className="mt-1 text-sm text-zinc-500">Resets every morning. Work top to bottom: learn, solve, drill, then apply. Most items tick themselves when you do them here.</p>
+      <p className="mt-1 text-sm text-zinc-400">{SUN ? 'Sunday is light on purpose: review, one story, a few applications, then rest. Rest is part of the plan.' : SAT ? 'Saturday: fewer applications, a full timed OA and a long C++ project block.' : `Weekday plan.${CPP_DAY ? ' Today\'s drills are C and C++.' : ''} C++ project gets 30 minutes, Saturday gets the long block.`}</p>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full bg-emerald-500 transition-[width]" style={{ width: `${(doneMins / totalMins) * 100}%` }} /></div>
 
       <ol className="mt-5 space-y-2">

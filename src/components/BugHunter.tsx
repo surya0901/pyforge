@@ -110,7 +110,7 @@ export default function BugHunter({ queue, onResult }: Props) {
               return (
                 <div key={i} onClick={() => toggle(ln)} className={`flex whitespace-pre px-2 transition-colors ${lineClass(ln)}`}>
                   <span className="w-8 shrink-0 select-none pr-3 text-right text-zinc-600">{ln}</span>
-                  <span>{highlight(l, `${i}-`)}</span>
+                  <span>{highlight(l, `${i}-`, ex.lang ?? 'py')}</span>
                   {phase !== 'select' && bugLines.has(ln) && <Bug size={13} className="ml-auto mt-1 shrink-0 text-amber-400" />}
                 </div>
               );
@@ -153,7 +153,7 @@ export default function BugHunter({ queue, onResult }: Props) {
                           return (
                             <button key={o} disabled={phase === 'done'} onClick={() => { setChoice((c) => ({ ...c, [b.line]: o })); setTyped((t) => ({ ...t, [b.line]: '' })); }}
                               className={`block w-full overflow-x-auto whitespace-pre rounded-md border px-2 py-1.5 text-left font-mono text-[12px] transition-colors ${cls}`}>
-                              {highlight(o.trimStart(), `${b.line}-${o}-`)}
+                              {highlight(o.trimStart(), `${b.line}-${o}-`, ex.lang ?? 'py')}
                             </button>
                           );
                         })}

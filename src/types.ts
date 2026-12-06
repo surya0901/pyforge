@@ -59,6 +59,7 @@ export interface SyntaxExercise extends Base {
 /** Bug hunt. `line` is 1-indexed. options[0] is the correct fix. */
 export interface BugExercise extends Base {
   kind: 'bug';
+  lang?: 'cpp'; // C or C++ program; Python when absent
   prompt: string;
   code: string;
   bugs: { line: number; options: string[]; explanation: string }[];

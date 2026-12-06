@@ -82,7 +82,7 @@ function parseCard(text: string): Card5 | null {
 
 export default function MockInterview({ initial }: { initial?: string }) {
   const sample = useSample();
-  const [setup, setSetup] = useState<{ kind: 'coding' | 'design'; id: string; company: CompanyId } | null>(null);
+  const [setup, setSetup] = useState<{ kind: 'coding' | 'design'; id: string; company: CompanyId; lang?: 'py' | 'cpp' } | null>(null);
   const [pre, setPre] = useState<{ kind: 'coding' | 'design'; id: string } | undefined>(() => { const [k, id] = (initial ?? '').split(':'); return (k === 'coding' || k === 'design') && id ? { kind: k, id } : undefined; });
   const [history, setHistory] = useState<Past[]>(() => getLocal(HISTORY, []));
   const [open, setOpen] = useState<Past | null>(null);
@@ -90,7 +90,7 @@ export default function MockInterview({ initial }: { initial?: string }) {
 
   if (setup) {
     const prob = setup.kind === 'coding' ? PRACTICAL.find((p) => p.id === setup.id)! : DESIGN_PROBLEMS.find((p) => p.id === setup.id)!;
-    return <Round kind={setup.kind} prob={prob} company={setup.company} sample={sample} onExit={() => setSetup(null)} onDone={save} />;
+    return <Round kind={setup.kind} lang={setup.lang ?? 'py'} prob={prob} company={setup.company} sample={sample} onExit={() => setSetup(null)} onDone={save} />;
   }
   return (
     <div>
@@ -136,7 +136,7 @@ function Plan({ history, onPick, pre }: { history: Past[]; onPick: (k: 'coding' 
   );
 }
 
-function Setup({ onStart, pre }: { onStart: (s: { kind: 'coding' | 'design'; id: string; company: CompanyId }) => void; pre?: { kind: 'coding' | 'design'; id: string } }) {
+function Setup({ onStart, pre }: { onStart: (s: { kind: 'coding' | 'design'; id: string; company: CompanyId; lang?: 'py' | 'cpp' }) => void; pre?: { kind: 'coding' | 'design'; id: string } }) {
   const planned = MOCK_PLAN.find((x) => x.kind === pre?.kind && x.id === pre?.id) ?? mockNext() ?? MOCK_PLAN[0];
   const [kind, setKind] = useState<'coding' | 'design'>(pre?.kind ?? planned.kind);
   const coding = PRACTICAL.filter((p) => p.parts.length >= 2);
@@ -147,6 +147,7 @@ function Setup({ onStart, pre }: { onStart: (s: { kind: 'coding' | 'design'; id:
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } setId(list[0].id); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const pc = MOCK_PLAN.find((x) => x.id === pick.id)?.company; if (pc) setCompany(pc); else if (!pick.companies.includes(company)) setCompany(pick.companies[0] ?? 'citadel'); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lang, setLang] = useState<'py' | 'cpp'>('py');
   const cos = Array.from(new Set([...pick.companies, 'citadel', 'hrt', 'janestreet', 'google', 'meta', 'amazon', 'goldman', 'jpmorgan'])).filter((c) => c in COMPANY_NAME);
   return (
     <Card className="mb-6 p-5">
@@ -168,14 +169,23 @@ function Setup({ onStart, pre }: { onStart: (s: { kind: 'coding' | 'design'; id:
         <select value={company} onChange={(e) => setCompany(e.target.value)} className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-zinc-200" aria-label="Company">
           {cos.map((c) => <option key={c} value={c}>{COMPANY_NAME[c as CompanyId]}</option>)}
         </select>
-        <Button className="ml-auto" onClick={() => onStart({ kind, id: pick.id, company: company as CompanyId })}><Play size={14} />Start interview</Button>
+        {kind === 'coding' && (
+          <>
+            <span className="text-zinc-500">in</span>
+            {([['py', 'Python'], ['cpp', 'C++']] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setLang(k)} className={`rounded-md px-2.5 py-1 ${lang === k ? 'bg-zinc-100 text-zinc-900' : 'border border-zinc-800 text-zinc-300'}`}>{l}</button>
+            ))}
+          </>
+        )}
+        <Button className="ml-auto" onClick={() => onStart({ kind, id: pick.id, company: company as CompanyId, lang: kind === 'coding' ? lang : 'py' })}><Play size={14} />Start interview</Button>
       </div>
+      {kind === 'coding' && lang === 'cpp' && <p className="mt-3 text-xs text-zinc-400">C++ code can't run in the browser, so there are no tests. The interviewer reads your code instead and checks correctness, complexity and C++ habits like ownership, references and container choice.</p>}
       <p className="mt-3 text-xs text-zinc-500">Takes 30 to 45 minutes. Use Chrome, Edge or Safari for the mic. Nothing you say leaves this page except what goes to Claude for the interviewer's replies.</p>
     </Card>
   );
 }
 
-function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding' | 'design'; prob: PracticalProblem | DesignProblem; company: CompanyId; sample: ReturnType<typeof useSample>; onExit: () => void; onDone: (p: Past) => void }) {
+function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'coding' | 'design'; lang: 'py' | 'cpp'; prob: PracticalProblem | DesignProblem; company: CompanyId; sample: ReturnType<typeof useSample>; onExit: () => void; onDone: (p: Past) => void }) {
   const coding = kind === 'coding' ? (prob as PracticalProblem) : null;
   const design = kind === 'design' ? (prob as DesignProblem) : null;
   const stages = coding ? coding.parts.map((p) => p.title) : design!.steps.map((s) => s.title);
@@ -183,7 +193,8 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
   const [stage, setStage] = useState(0);
   const [phase, setPhase] = useState<'work' | 'concept' | 'fit' | 'grading'>('work');
   const [events, setEvents] = useState<Ev[]>([]);
-  const [code, setCode] = useState(coding ? coding.starter + '\n' : '');
+  const cpp = lang === 'cpp';
+  const [code, setCode] = useState(coding ? (cpp ? `// ${coding.title} in C++. Part 1: ${coding.parts[0].title}\n// Use the same function and method names as the prompt.\n#include <bits/stdc++.h>\n\n` : coding.starter + '\n') : '');
   const [notes, setNotes] = useState('');
   const [typed, setTyped] = useState('');
   const [res, setRes] = useState<RunResult | null>(null);
@@ -201,7 +212,7 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
   const interviewer = (text: string) => { add('interviewer', text); say(text, voice); };
   const mic = useSpeech((t) => { if (!t) return; const gap = Date.now() - lastSpoke.current; if (codeAt.current > lastSpoke.current) longest.current = Math.max(longest.current, gap); lastSpoke.current = Date.now(); add('you', t); });
 
-  useEffect(() => { if (coding) warmUp().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (coding && !cpp) warmUp().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const first = coding
       ? `Hi Surya, thanks for joining. This is a ${co} coding round and it grows as we go. Part one: ${coding.parts[0].prompt} Talk me through how you'd approach it before you start typing.`
@@ -226,14 +237,14 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
 
   const log = (evs: Ev[]) => evs.slice(-40).map((e) => `[${fmt(e.t - start)}] ${e.who === 'you' ? 'Surya' : e.who === 'interviewer' ? 'Interviewer' : e.who === 'tests' ? 'Test run' : 'Note'}: ${e.text}`).join('\n');
   const context = () => coding
-    ? `Problem: ${coding.title}. Current part ${stage + 1} of ${coding.parts.length}: ${coding.parts[stage].prompt}\nParts so far: ${coding.parts.slice(0, stage + 1).map((p, i) => `${i + 1}. ${p.title}`).join(' | ')}\nHis code now:\n${code.slice(0, 5000)}`
+    ? `Problem: ${coding.title}. Current part ${stage + 1} of ${coding.parts.length}: ${coding.parts[stage].prompt}\nParts so far: ${coding.parts.slice(0, stage + 1).map((p, i) => `${i + 1}. ${p.title}`).join(' | ')}\nHis code now${cpp ? ' (C++, which cannot be run here, so you are the compiler and the tests: check correctness, edge cases, complexity, and C++ habits such as ownership, const references, container choice and undefined behavior)' : ''}:\n${code.slice(0, 5000)}`
     : `Problem: ${design!.title} (${design!.summary}). Current step ${stage + 1} of ${design!.steps.length}: ${design!.steps[stage].title}: ${design!.steps[stage].prompt}\nWhat a strong answer covers at this step (for you only, never read it out): ${design!.steps[stage].reference.join(' ')}\nHis whiteboard notes:\n${notes.slice(0, 5000)}`;
 
   const ask = async (instruction: string, evs = events) => {
     if (!sample) { add('note', 'The interviewer needs Claude access to reply.'); return; }
     setBusy(true);
     try {
-      const prompt = `You are a ${co} interviewer running a live ${kind === 'coding' ? 'coding' : 'system design'} interview with a new grad candidate named Surya. Behave like a real, fair interviewer:\n- Reply in 1 to 3 short spoken sentences, plain text, no lists, no code blocks.\n- Never give away the solution or write code for him. If his reasoning has a flaw, ask a question that exposes it.\n- If he is vague or silent, ask him to explain his thinking. If he is right, push one level deeper on a concept, an edge case, complexity or a trade-off.\n- Speech comes from a microphone transcript, so ignore small transcription errors.\n\n${context()}\n\nConversation so far:\n${log(evs)}\n\nYour task now: ${instruction}`;
+      const prompt = `You are a ${co} interviewer running a live ${kind === 'coding' ? (cpp ? 'C++ coding' : 'coding') : 'system design'} interview with a new grad candidate named Surya. Behave like a real, fair interviewer:\n- Reply in 1 to 3 short spoken sentences, plain text, no lists, no code blocks.\n- Never give away the solution or write code for him. If his reasoning has a flaw, ask a question that exposes it.\n- If he is vague or silent, ask him to explain his thinking. If he is right, push one level deeper on a concept, an edge case, complexity or a trade-off.\n- Speech comes from a microphone transcript, so ignore small transcription errors.\n\n${context()}\n\nConversation so far:\n${log(evs)}\n\nYour task now: ${instruction}`;
       const r = await sample(prompt, { cache: false });
       interviewer(r.text.trim().replace(/^Interviewer:\s*/i, ''));
     } catch (e) {
@@ -271,13 +282,13 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
     add('tests', bad ? (bad.compileError ? `error: ${bad.compileError.slice(0, 160)}` : bad.timeout ? 'timed out' : 'could not run') : `${passed} of ${out.results.length} tests pass`);
     setBusy(false);
   };
-  const allPass = !!res && !res.compileError && !res.timeout && !res.loadError && res.results.length > 0 && res.results.every((x) => x.ok);
+  const allPass = cpp || !!res && !res.compileError && !res.timeout && !res.loadError && res.results.length > 0 && res.results.every((x) => x.ok);
 
   const doneStage = () => {
     if (phase === 'work') {
       setPhase('concept');
       ask(coding
-        ? 'He says this part is done. Ask exactly one concept question about his current solution: why it is correct, its time and space complexity, or what input would break it. One sentence.'
+        ? `He says this part is done.${cpp ? ' First, in one sentence, say whether his C++ for this part looks correct or name the most important bug.' : ''} Then ask exactly one concept question about his current solution: why it is correct, its time and space complexity, or what input would break it${cpp ? ', or a C++ specific question such as ownership, iterator invalidation or why he chose that container' : ''}. One sentence.`
         : 'He is moving past this step. Ask exactly one probing question about a weak or missing point in what he said or wrote for this step. One sentence.');
       return;
     }
@@ -308,7 +319,7 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
       const r = await sample(prompt, { cache: false });
       const card = parseCard(r.text);
       if (!card) { add('note', 'The scorecard came back unreadable. Press End again to retry.'); setPhase('fit'); return; }
-      onDone({ id: `${Date.now()}`, at: Date.now(), kind, probId: prob.id, title: prob.title, company: co, minutes: mins, card });
+      onDone({ id: `${Date.now()}`, at: Date.now(), kind, probId: prob.id, title: cpp ? `${prob.title} (C++)` : prob.title, company: co, minutes: mins, card });
     } catch { add('note', 'Could not reach Claude for the scorecard. Press End again to retry.'); setPhase('fit'); }
     finally { setBusy(false); }
   };
@@ -350,7 +361,7 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
           {coding ? (
             <>
               <Card className="p-3 text-sm text-zinc-300"><span className="font-medium text-zinc-100">Part {stage + 1}: {coding.parts[stage].title}. </span>{coding.parts[stage].prompt}</Card>
-              <CodeEditor value={code} onChange={onCode} onRun={runVisible} errorLine={res?.line} minRows={18} />
+              <CodeEditor value={code} onChange={onCode} onRun={cpp ? undefined : runVisible} errorLine={res?.line} minRows={18} />
               {res && <div className={`text-sm ${allPass ? 'text-emerald-300' : 'text-amber-300'}`}>{res.compileError ? `Error: ${res.compileError}` : res.timeout ? 'Timed out' : res.loadError ?? `${res.results.filter((x) => x.ok).length} of ${res.results.length} tests pass${allPass ? '' : `. First failure: ${(() => { const f = res.results.find((x) => !x.ok); return f ? f.error ?? `got ${f.got}, expected ${f.expected}` : ''; })()}`}`}</div>}
             </>
           ) : (
@@ -360,7 +371,7 @@ function Round({ kind, prob, company, sample, onExit, onDone }: { kind: 'coding'
             </>
           )}
           <div className="flex flex-wrap gap-2">
-            {coding && <Button variant="ghost" onClick={runVisible} disabled={busy}><Play size={14} />Run tests</Button>}
+            {coding && !cpp && <Button variant="ghost" onClick={runVisible} disabled={busy}><Play size={14} />Run tests</Button>}
             {phase !== 'fit' && phase !== 'grading' && (
               <Button onClick={doneStage} disabled={busy || (phase === 'work' && !!coding && !allPass)} title={coding && !allPass && phase === 'work' ? 'Pass the tests first' : undefined}>
                 {phase === 'work' ? (coding ? 'This part is done' : 'Done with this step') : stage + 1 < stages.length ? (coding ? 'Next part' : 'Next step') : 'Final question'}

@@ -2,6 +2,7 @@ import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ClipboardCheck, Com
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
+import { CPP_BUGS } from './data/cppBugs';
 import Lab from './components/Lab';
 import JobPortal, { ApplicationFunnel } from './components/JobPortal';
 import WeakSpots from './components/WeakSpots';
@@ -141,7 +142,8 @@ export default function App() {
     const front = <T extends { id: string }>(q: T[]) => (focus ? [...q.filter((e) => e.id === focus), ...q.filter((e) => e.id !== focus)] : q);
     return {
       syntax: front(buildQueue(unlocked(filterItems(SYNTAX, pattern, company)), progress)),
-      bug: front(buildQueue(unlocked(filterItems(BUGS, pattern, company)), progress)),
+      // C and C++ programs get their own queue (opened as focus 'cpp'), so Python practice stays Python.
+      bug: focus === 'cpp' ? buildQueue(CPP_BUGS, progress) : front(buildQueue(unlocked(filterItems(BUGS, pattern, company)), progress)),
       pattern: front(buildQueue(unlocked(filterItems(PATTERN_DRILLS, pattern, company)), progress)),
     };
   }, [pattern, company, session, mode, focus, unlockAll]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,7 +232,16 @@ export default function App() {
               </div>
             )
               : mode === 'syntax' ? <><SyntaxDrill key={filterKey} queue={queues.syntax} onResult={onResult} /><div className="mt-8 max-w-xl"><WeakIdioms compact /></div></>
-              : mode === 'bug' ? <BugHunter key={filterKey} queue={queues.bug} onResult={onResult} />
+              : mode === 'bug' ? (
+                <>
+                  <div className="mb-4 flex gap-2 text-sm">
+                    {([['py', 'Python'], ['cpp', `C and C++ (${CPP_BUGS.length})`]] as const).map(([k, l]) => (
+                      <button key={k} onClick={() => open('bug', { focus: k === 'cpp' ? 'cpp' : undefined })} className={`rounded-md px-3 py-1.5 ${(focus === 'cpp') === (k === 'cpp') ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{l}</button>
+                    ))}
+                  </div>
+                  <BugHunter key={`${filterKey}-${focus}`} queue={queues.bug} onResult={onResult} />
+                </>
+              )
               : <PatternDrill key={filterKey} queue={queues.pattern} progress={progress} filterId={`${pattern}|${company}`} onResult={onResult} onLearn={learn} />}
           </>
         );
