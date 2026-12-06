@@ -266,7 +266,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
           </span>
         </div>
         <div className="mt-2 rounded-md border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm leading-relaxed text-zinc-300">
-          <p className="font-medium text-zinc-100">How today's 30 are picked, and how to apply well</p>
+          <p className="font-medium text-zinc-100">How today's {APP_GOAL} are picked, and how to apply well</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 marker:text-zinc-600">
             <li>New Jersey roles and big companies first, then the newest postings. Most roles get the bulk of their applicants in the first week, so apply the day you see them.</li>
             <li>Internships and full-time roles are separate lists below, and both count toward today's {APP_GOAL}.</li>
