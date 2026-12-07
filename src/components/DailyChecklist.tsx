@@ -52,6 +52,8 @@ const BLOCKS: { id: BlockId; name: string; when: string; why: string }[] = [
   { id: 'build', name: 'Build', when: 'About 4 PM', why: 'Real projects become new stories and resume lines. 30 focused minutes a day beats one long weekend.' },
   { id: 'close', name: 'Wind down', when: 'About 9 PM, 15 minutes', why: 'Say one story out loud while the day is fresh, then write tomorrow\'s first step. Ending on a plan makes tomorrow easy to start.' },
 ];
+// The exact order of the day, top to bottom, across the six blocks.
+const ORDER = ['cards', 'lesson', 'neetcode', 'finder', 'apply', 'oa', 'mock', 'practical', 'bugs', 'lab', 'story', 'close'];
 const MIN_KEY = 'pyforge.minDays';
 const TOMORROW_KEY = 'pyforge.tomorrow';
 
@@ -211,7 +213,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     { id: 'apply', block: 'apply' as BlockId, mins: APP_GOAL * 5, title: `Submit ${APP_GOAL} applications`, detail: 'About 5 minutes each for most. Spend 10 to 15 on NJ, big company and your list roles: match 2 or 3 of the posting\'s keywords in your bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
       progress: `${Math.min(appliedToday.length, APP_GOAL)}/${APP_GOAL}` },
   ].filter((t) => !('days' in t) || !t.days || (t.days as number[]).includes(DOW))
-    .sort((a, b) => BLOCKS.findIndex((x) => x.id === a.block) - BLOCKS.findIndex((x) => x.id === b.block));
+    .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const doneMins = tasks.filter((t) => t.done).reduce((a, t) => a + t.mins, 0);
   const totalMins = tasks.reduce((a, t) => a + t.mins, 0);
   const doneCount = tasks.filter((t) => t.done).length;
