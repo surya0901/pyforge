@@ -103,15 +103,16 @@ async function hidden(): Promise<Set<string>> {
 
 /** Match scores (id to score, 80 or more) for every scored role, written hourly to 'pyforge/fit'. */
 async function fitScores(): Promise<Record<string, number>> {
+  const read = async (get: () => Promise<{ at?: string; json?: string } | null>) => {
+    try { const d = await get(); return d?.json ? { at: String(d.at ?? ''), map: JSON.parse(String(d.json)) as Record<string, number> } : null; } catch { return null; }
+  };
   const db = await getDB();
-  if (!db) return {};
-  try {
-    const s = await db.doc('pyforge/fit').get();
-    const m = s.exists ? JSON.parse(String(s.data()?.json ?? '{}')) : {};
-    return m && typeof m === 'object' ? m : {};
-  } catch {
-    return {};
-  }
+  const [live, bundled] = await Promise.all([
+    read(async () => (db ? ((await db.doc('pyforge/fit').get()).data() ?? null) : null) as never),
+    read(async () => { const r = await fetch('./fit.json', { cache: 'no-store' }); return r.ok ? r.json() : null; }),
+  ]);
+  const pick = [live, bundled].filter((x): x is { at: string; map: Record<string, number> } => !!x && Object.keys(x.map).length > 0).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return pick?.map ?? {};
 }
 
 const key = (j: { url?: string; company?: string; title?: string }) => [String(j.url ?? '').split('?')[0].replace(/\/$/, '').toLowerCase(), `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, '')];
