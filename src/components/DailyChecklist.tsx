@@ -25,7 +25,7 @@ import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } f
 import { mockDoneToday, mockNext } from './MockInterview';
 import { labState, labTouchedToday, nextLabTask, taskStatus } from './Lab';
 
-interface FeedJob { id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
+interface FeedJob { fit?: { score: number } | null; id: string; company: string; title: string; location: string; url: string; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; jobType?: 'internship' | 'full_time'; isNJ?: boolean; programType?: string }
 interface DayState { manual: Record<string, boolean>; applied: string[]; picks?: string[]; lesson?: string; deck?: string; baseline?: string[]; baselineUntil?: number }
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
@@ -198,6 +198,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       if ((j.jobType ?? 'full_time') !== kind) continue;
       if (appliedEver[j.id] || skipped[j.id]) continue;
       if (mismatch(j.title) || tooSenior(j.title) || pausedCompanies()[j.company.toLowerCase()]) continue; // outside your stack, or a paused company
+      if ((j.fit?.score ?? 0) < 80) continue; // only roles that match the resume at 80% or more
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;
       perCo[j.company] = (perCo[j.company] ?? 0) + 1;
       out.push(j);

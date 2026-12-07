@@ -80,6 +80,7 @@ async function scoutFinds(): Promise<any[]> { // eslint-disable-line @typescript
           tier: f.tier ?? 'other', jobType: f.jobType === 'internship' ? 'internship' : 'full_time', isNJ: Boolean(f.isNJ ?? /\bNJ\b|New Jersey/i.test(f.location ?? '')),
           programType: f.programType, family: f.family ?? 'swe', found: f.found ?? null, postedKnown: Boolean(posted),
           onLists: f.onLists ?? false, direct: true, agent: true, via: f.via, note: f.note,
+          fit: typeof f.fit === 'number' ? { score: f.fit, missing: Array.isArray(f.missing) ? f.missing : [] } : null,
         };
       });
   } catch {
@@ -100,11 +101,26 @@ async function hidden(): Promise<Set<string>> {
   }
 }
 
+/** Match scores (id to score, 80 or more) for every scored role, written hourly to 'pyforge/fit'. */
+async function fitScores(): Promise<Record<string, number>> {
+  const db = await getDB();
+  if (!db) return {};
+  try {
+    const s = await db.doc('pyforge/fit').get();
+    const m = s.exists ? JSON.parse(String(s.data()?.json ?? '{}')) : {};
+    return m && typeof m === 'object' ? m : {};
+  } catch {
+    return {};
+  }
+}
+
 const key = (j: { url?: string; company?: string; title?: string }) => [String(j.url ?? '').split('?')[0].replace(/\/$/, '').toLowerCase(), `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, '')];
 
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
-  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden()]).then(([a, b, c, scout, deltas, hide]) => {
+  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden(), fitScores()]).then(([a, b, c, scout, deltas, hide, fits]) => {
+    // Older copies have no scores: fill them in from the hourly score list.
+    for (const p of [a, b, c, { jobs: deltas } as FeedPayload]) for (const j of p?.jobs ?? []) if (!j.fit && fits[j.id] != null) j.fit = { score: fits[j.id] };
     const pick = [a, b, c].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
     const best = pick && hide.size ? { ...pick, jobs: pick.jobs.filter((j) => !hide.has(j.id)) } : pick;
     // Live GitHub copy already has everything the hourly deltas carry.

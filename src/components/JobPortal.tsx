@@ -15,7 +15,8 @@ const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
-interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string }
+const MIN_FIT = 80;
+interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -279,6 +280,7 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
   if (j.isNJ) score += 25;
   if (prog) score += 12;
   if (j.onLists === false) score += 10;
+  if (j.fit) score += Math.max(0, j.fit.score - 80); // stronger matches climb
   if (j.agent && /applicant/i.test(j.note ?? '')) score += 8;
   if ((j.family ?? 'swe') === 'swe' || j.family === 'ai_data') score += 5;
   if (age > 30) score -= 25;
@@ -304,6 +306,7 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: Fee
           {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
           {j.agent && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300" title={j.note || 'Found by the Claude scout agent on the open web'}>{j.via ? `via ${j.via}` : 'agent find'}</span>}
           {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on the big lists</span>}
+          {j.fit ? <span className={`ml-2 rounded px-1.5 py-px text-[11px] font-semibold ${j.fit.score >= MIN_FIT ? 'bg-emerald-500/15 text-emerald-300' : 'bg-zinc-700/40 text-zinc-400'}`} title={j.fit.missing?.length ? `Missing from your resume: ${j.fit.missing.join(', ')}` : 'Covers the skills the posting asks for'}>{j.fit.score}% match</span> : <span className="ml-2 text-[11px] text-zinc-500">not scored yet</span>}
           {note && <span className="ml-2 text-[11px] text-amber-300">{note}</span>}
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
           <span className="block text-xs text-zinc-500">{why ?? postedLabel(j)}</span>
@@ -334,6 +337,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const frozen = useRef<{ sig: string; order: Map<string, number> } | null>(null);
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
+  const [showAll, setShowAll] = useState(false);
   // Scout finds since the last time you opened Openings (the ones the scout emails you about).
   const [lastVisit] = useState(() => {
     let prev = '';
@@ -356,7 +360,11 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     if (r === 'company_limit') pauseCompany(j.company, true);
     bump((x) => x + 1);
   };
-  const usable = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
+  const open = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
+  // Only roles whose posting matches his profile at 80 or more, unless he asks to see the rest.
+  const usable = showAll ? open : open.filter((j) => (j.fit?.score ?? 0) >= MIN_FIT);
+  const lowFit = open.filter((j) => j.fit && j.fit.score < MIN_FIT).length;
+  const unscored = open.filter((j) => !j.fit).length;
   const scoutNew = usable.filter((j) => j.agent && (j.found ?? '') > lastVisit);
   const showScout = () => { setSource('scout'); setSort('new'); setWithin('any'); setWhere('any'); setCompany('any'); setFamily('all'); setQ(''); setKind(scoutNew.some((j) => (j.jobType ?? 'full_time') === 'full_time') ? 'full_time' : 'internship'); };
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
@@ -428,6 +436,10 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
         </div>
       </div>
+      <p className="mb-3 text-xs text-zinc-500">
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Only roles that match your resume at ${MIN_FIT}% or more. Hiding ${lowFit} weaker matches and ${unscored} not scored yet (their descriptions are fetched every hour, so more appear as they're scored).`}{' '}
+        <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
+      </p>
       {scoutNew.length > 0 && source !== 'scout' && (
         <button onClick={showScout} className="mb-3 w-full rounded-lg border border-violet-500/40 bg-violet-500/10 px-4 py-2.5 text-left text-sm text-violet-200 hover:bg-violet-500/20">
           {scoutNew.length} new scout finds since you last looked ({scoutNew.filter((j) => j.isNJ).length} in NJ). These are the roles from your scout emails. Show them
