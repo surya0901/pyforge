@@ -19,7 +19,7 @@ import { nextProblems } from './StudyPath';
 import { nextRound, practicalPartsToday } from '../lib/practical';
 import { portal, removeApp, upsert as recordApplication } from '../lib/applications';
 import { mismatch, tooSenior, pausedCompanies, skipJob } from '../lib/skips';
-import { loadFeed } from '../lib/feed';
+import { loadFeed, roleKey } from '../lib/feed';
 import { usePortal } from './JobPortal';
 import { TRACKER_KEY, trackerApplied, trackerMarkApplied, trackerUndoApplied } from '../lib/trackerSync';
 import { mockDoneToday, mockNext } from './MockInterview';
@@ -189,7 +189,10 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const [kind, setKind] = useState<'full_time' | 'internship'>(() => (getLocal('pyforge.applyKind', 'full_time') as 'full_time' | 'internship'));
   const pickKind = (k: 'full_time' | 'internship') => { setKind(k); setLocal('pyforge.applyKind', k); };
   // Counts use the same rules as the list: 80%+ match, inside your stack, not applied or skipped.
-  const kindCount = (k: string) => (feed ?? []).filter((j) => (j.jobType ?? 'full_time') === k && !appliedEver[j.id] && !skipped[j.id] && (j.fit?.score ?? 0) >= 80 && !mismatch(j.title) && !tooSenior(j.title)).length;
+  // Roles already applied to under another copy (another list or city) count as applied.
+  const appliedKeys = new Set(Object.values(portal().apps).map((a) => roleKey(a.company, a.title)));
+  const done = (j: FeedJob) => Boolean(appliedEver[j.id]) || appliedKeys.has(roleKey(j.company, j.title));
+  const kindCount = (k: string) => (feed ?? []).filter((j) => (j.jobType ?? 'full_time') === k && !done(j) && !skipped[j.id] && (j.fit?.score ?? 0) >= 80 && !mismatch(j.title) && !tooSenior(j.title)).length;
   // New Jersey and big companies first, then newest (the feed is sorted that way), at most 2 per company per day.
   const queue = useMemo(() => {
     const perCo: Record<string, number> = {};
@@ -197,7 +200,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
     const out: FeedJob[] = [];
     for (const j of feed ?? []) {
       if ((j.jobType ?? 'full_time') !== kind) continue;
-      if (appliedEver[j.id] || skipped[j.id]) continue;
+      if (done(j) || skipped[j.id]) continue;
       if (mismatch(j.title) || tooSenior(j.title) || pausedCompanies()[j.company.toLowerCase()]) continue; // outside your stack, or a paused company
       if ((j.fit?.score ?? 0) < 80) continue; // only roles that match the resume at 80% or more
       if ((perCo[j.company] ?? 0) >= PER_COMPANY) continue;

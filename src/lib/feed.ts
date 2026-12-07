@@ -117,6 +117,28 @@ async function fitScores(): Promise<Record<string, number>> {
 
 const key = (j: { url?: string; company?: string; title?: string }) => [String(j.url ?? '').split('?')[0].replace(/\/$/, '').toLowerCase(), `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, '')];
 
+/** Same company and same title, ignoring punctuation and years: one opening even when several lists, the
+ *  employer's own board and separate requisitions per city all carry it. */
+export const roleKey = (company: string, title: string) =>
+  `${String(company).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '')}|${String(title).toLowerCase().replace(/\b(19|20)\d\d\b/g, '').replace(/[^a-z0-9]/g, '')}`;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function collapse(jobs: any[]): any[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const byKey = new Map<string, any>();
+  for (const j of jobs) {
+    const k = roleKey(j.company, j.title);
+    const have = byKey.get(k);
+    if (!have) { byKey.set(k, { ...j, alsoIds: [] }); continue; }
+    // Keep the copy with a match score, then the employer's own posting.
+    const better = (j.fit?.score ?? 0) > (have.fit?.score ?? 0) || (!!j.direct && !have.direct && (j.fit?.score ?? 0) >= (have.fit?.score ?? 0));
+    const ids = [...have.alsoIds, have.id];
+    const locs = new Set([...(have.locations ?? [have.location]), j.location].filter(Boolean));
+    byKey.set(k, { ...(better ? j : have), alsoIds: better ? ids : [...have.alsoIds, j.id], locations: [...locs] });
+  }
+  return [...byKey.values()].map((j) => (j.locations?.length > 1 ? { ...j, location: `${j.locations[0]} +${j.locations.length - 1} more` } : j));
+}
+
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
   // matched.json: every open role that scores 80%+ against his resume, republished into this artifact every few hours.
@@ -128,7 +150,7 @@ export function loadFeed(): Promise<FeedPayload | null> {
     const best = pick && hide.size ? { ...pick, jobs: pick.jobs.filter((j) => !hide.has(j.id)) } : pick;
     // Live GitHub copy already has everything the hourly deltas carry.
     const add = pick === a ? scout : [...deltas, ...scout];
-    if (!add.length) return best;
+    if (!add.length) return best ? { ...best, jobs: collapse(best.jobs) } : best;
     const seen = new Set((best?.jobs ?? []).flatMap(key));
     const extra = add.filter((j) => {
       const ks = key(j);
@@ -136,7 +158,7 @@ export function loadFeed(): Promise<FeedPayload | null> {
       ks.forEach((k) => seen.add(k));
       return true;
     });
-    return { generatedAt: best?.generatedAt ?? new Date().toISOString(), jobs: [...extra, ...(best?.jobs ?? [])] };
+    return { generatedAt: best?.generatedAt ?? new Date().toISOString(), jobs: collapse([...extra, ...(best?.jobs ?? [])]) };
   });
   return cache;
 }

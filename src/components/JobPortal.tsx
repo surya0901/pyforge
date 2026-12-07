@@ -7,7 +7,7 @@ import {
 } from '../lib/applications';
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
-import { loadFeed } from '../lib/feed';
+import { loadFeed, roleKey } from '../lib/feed';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 
@@ -16,7 +16,7 @@ const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
 const MIN_FIT = 80;
-interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; levelUnclear?: boolean; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
+interface FeedJob extends FeedLite { alsoIds?: string[]; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; levelUnclear?: boolean; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -350,6 +350,8 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const skips = skipPile();
   const paused = pausedCompanies();
   const applied = useMemo(() => new Set(apps.map((a) => a.jobId).filter(Boolean)), [apps]);
+  // Applying to one copy of a role covers its duplicates (other lists, other cities).
+  const appliedKeys = useMemo(() => new Set(apps.map((a) => roleKey(a.company, a.title))), [apps]);
   const counts = useMemo(() => new Map(perCompany(apps).map((c) => [normCompany(c.company), c])), [apps]);
   if (!feed) return <p className="text-sm text-zinc-500">Loading openings…</p>;
   const mark = (j: FeedJob) => {
@@ -361,7 +363,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     if (r === 'company_limit') pauseCompany(j.company, true);
     bump((x) => x + 1);
   };
-  const open = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
+  const open = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !appliedKeys.has(roleKey(j.company, j.title)) && !(j.alsoIds ?? []).some((x) => applied.has(x)) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
   // Only roles whose posting matches his profile at 80 or more, unless he asks to see the rest.
   const usable = showAll ? open : open.filter((j) => (j.fit?.score ?? 0) >= MIN_FIT);
   const lowFit = open.filter((j) => j.fit && j.fit.score < MIN_FIT).length;
