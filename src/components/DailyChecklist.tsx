@@ -188,7 +188,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   // Two sections: full-time and rotational programs, and internships. Both count toward the daily goal.
   const [kind, setKind] = useState<'full_time' | 'internship'>(() => (getLocal('pyforge.applyKind', 'full_time') as 'full_time' | 'internship'));
   const pickKind = (k: 'full_time' | 'internship') => { setKind(k); setLocal('pyforge.applyKind', k); };
-  const kindCount = (k: string) => (feed ?? []).filter((j) => (j.jobType ?? 'full_time') === k && !appliedEver[j.id] && !skipped[j.id]).length;
+  // Counts use the same rules as the list: 80%+ match, inside your stack, not applied or skipped.
+  const kindCount = (k: string) => (feed ?? []).filter((j) => (j.jobType ?? 'full_time') === k && !appliedEver[j.id] && !skipped[j.id] && (j.fit?.score ?? 0) >= 80 && !mismatch(j.title) && !tooSenior(j.title)).length;
   // New Jersey and big companies first, then newest (the feed is sorted that way), at most 2 per company per day.
   const queue = useMemo(() => {
     const perCo: Record<string, number> = {};
@@ -297,6 +298,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
                   {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
                   {j.tier !== 'other' && <span className={`ml-2 rounded px-1.5 py-px text-[11px] ${j.tier === 'target' ? 'bg-amber-500/15 text-amber-300' : 'bg-violet-500/15 text-violet-300'}`}>{j.tier === 'target' ? 'your list' : 'big company'}</span>}
                   {(days(j) ?? 99) <= 3 && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] text-emerald-300">new</span>}
+                  {j.fit && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-px text-[11px] font-semibold text-emerald-300">{j.fit.score}% match</span>}
                   <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
                   <span className="block text-xs text-zinc-500">{ago(days(j))}</span>
                 </div>
