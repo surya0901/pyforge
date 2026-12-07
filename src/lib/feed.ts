@@ -119,7 +119,9 @@ const key = (j: { url?: string; company?: string; title?: string }) => [String(j
 
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
-  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden(), fitScores()]).then(([a, b, c, scout, deltas, hide, fits]) => {
+  // matched.json: every open role that scores 80%+ against his resume, republished into this artifact every few hours.
+  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden(), fitScores(), fromUrl('./matched.json')]).then(([a, b, cOld, scout, deltas, hide, fits, matched]) => {
+    const c = [cOld, matched].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
     // Older copies have no scores: fill them in from the hourly score list.
     for (const p of [a, b, c, { jobs: deltas } as FeedPayload]) for (const j of p?.jobs ?? []) if (!j.fit && fits[j.id] != null) j.fit = { score: fits[j.id] };
     const pick = [a, b, c].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;

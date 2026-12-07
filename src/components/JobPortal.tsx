@@ -16,7 +16,7 @@ const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
 const MIN_FIT = 80;
-interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
+interface FeedJob extends FeedLite { posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; levelUnclear?: boolean; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -279,7 +279,7 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
   if (big) score += 30;
   if (j.isNJ) score += 25;
   if (prog) score += 12;
-  if (j.onLists === false) score += 10;
+  if (j.onLists === false) score += 20; // on the employer's own board only: far fewer applicants
   if (j.fit) score += Math.max(0, j.fit.score - 80); // stronger matches climb
   if (j.agent && /applicant/i.test(j.note ?? '')) score += 8;
   if ((j.family ?? 'swe') === 'swe' || j.family === 'ai_data') score += 5;
@@ -305,7 +305,8 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: Fee
           {j.tier !== 'other' && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">{j.tier === 'target' ? 'your list' : 'big company'}</span>}
           {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
           {j.agent && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300" title={j.note || 'Found by the Claude scout agent on the open web'}>{j.via ? `via ${j.via}` : 'agent find'}</span>}
-          {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on the big lists</span>}
+          {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on GitHub lists</span>}
+          {j.levelUnclear && <span className="ml-2 rounded bg-zinc-700/40 px-1.5 py-px text-[11px] text-zinc-300" title="The posting doesn't name a level or ask for 2+ years, so it's likely open to new grads. Skim the qualifications before applying.">level not listed</span>}
           {j.fit ? <span className={`ml-2 rounded px-1.5 py-px text-[11px] font-semibold ${j.fit.score >= MIN_FIT ? 'bg-emerald-500/15 text-emerald-300' : 'bg-zinc-700/40 text-zinc-400'}`} title={j.fit.missing?.length ? `Missing from your resume: ${j.fit.missing.join(', ')}` : 'Covers the skills the posting asks for'}>{j.fit.score}% match</span> : <span className="ml-2 text-[11px] text-zinc-500">not scored yet</span>}
           {note && <span className="ml-2 text-[11px] text-amber-300">{note}</span>}
           <span className="block truncate text-sm text-zinc-400">{j.title} · {j.location}</span>
