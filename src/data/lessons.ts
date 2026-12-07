@@ -616,6 +616,104 @@ def lcs(a, b):                       # 2D: prefixes of two strings
         whyNot: ['Greedy is fast. It\'s just wrong here.', null, '1 isn\'t the problem.', 'Count the coins: greedy uses 3, the best is 2.'] },
     ],
   },
+  {
+    id: 'oop', n: 16, name: 'Classes and object oriented design', drill: 'ds-scratch',
+    oneLiner: 'Model the problem as nouns with state and verbs that change it, then keep each rule in one place.',
+    signals: [
+      '"Design a parking lot / library / elevator / vending machine"',
+      '"Implement a class" with methods called one after another (LRU cache, Min Stack, Twitter)',
+      'Requirements arrive in parts and each part adds a rule ("now add fees", "now add holds")',
+      'The interviewer asks "what classes would you have?" before any code',
+    ],
+    idea: 'Read the prompt and underline the nouns (Lot, Spot, Ticket) and the verbs (park, leave, pay). Nouns become classes or dataclasses that own their data. Verbs become methods on the class that owns the data they change. One object (ParkingLot) is the entry point the caller talks to and keeps dicts that make lookups O(1), for example plate to Ticket. Put each rule in one place (a RATE table, a LIMIT constant) so when part 3 changes it you edit one line, not five. Use inheritance only for a real "is a" with shared behavior, otherwise prefer a field (size = "large") or composition.',
+    analogy: 'A restaurant. The host (the main class) is who customers talk to. Tables, orders and the kitchen each keep their own state, and the host just asks them. When the menu prices change, you reprint one menu, not every table.',
+    example: {
+      problem: 'Parking lot: small, medium and large spots. A car takes its own size or the next bigger one. leave(plate) frees the spot. Then: fees per started hour by vehicle size.',
+      steps: [
+        'Nouns: Spot(size, n, plate), Ticket(plate, size, spot, t_in), ParkingLot. Verbs: park, leave, free, checkout.',
+        'ParkingLot keeps spots by size and a dict plate to Ticket, so leave and checkout are O(1) lookups.',
+        'park scans sizes from the vehicle size upward and takes the first free spot. Say why: the order of SIZES is the rule.',
+        'Part 2 adds fees: put RATE in one table and compute hours = max(1, ceil(minutes / 60)). Nothing in park changes.',
+        'Say the tradeoff out loud: scanning spots is O(spots); a free list per size makes park O(1) if the lot is huge.',
+      ],
+    },
+    template: `from dataclasses import dataclass, field
+
+class LotFull(Exception):               # custom error: callers can catch exactly this
+    pass
+
+@dataclass
+class Spot:
+    size: str
+    n: int
+    plate: str | None = None
+
+    @property
+    def id(self):                       # computed attribute, read like a field
+        return f"{self.size}-{self.n}"
+
+class Vehicle:                          # inheritance only for a real "is a"
+    size = "medium"
+    def __init__(self, plate):
+        self.plate = plate
+    def __repr__(self):
+        return f"{type(self).__name__}({self.plate!r})"
+
+class Truck(Vehicle):
+    size = "large"
+    def __init__(self, plate, axles):
+        super().__init__(plate)         # let the parent set up its part
+        self.axles = axles
+
+class ParkingLot:
+    SIZES = ["small", "medium", "large"]
+    def __init__(self, counts):
+        self.spots = {s: [Spot(s, i + 1) for i in range(counts.get(s, 0))] for s in self.SIZES}
+        self.where = {}                 # plate -> Spot, O(1) leave
+
+    def park(self, v: Vehicle):
+        for s in self.SIZES[self.SIZES.index(v.size):]:
+            for spot in self.spots[s]:
+                if spot.plate is None:
+                    spot.plate = v.plate
+                    self.where[v.plate] = spot
+                    return spot.id
+        raise LotFull(v.plate)
+
+lot = ParkingLot({"medium": 1, "large": 1})
+try:
+    lot.park(Truck("T1", 3))
+    lot.park(Truck("T2", 3))
+except LotFull as e:
+    print("full for", e)
+finally:
+    print(len(lot.where), "parked")`,
+    complexity: 'Say it per method: park O(number of spots) with a scan, O(1) with a free list per size; leave O(1) with the plate dict. Space O(spots + parked vehicles).',
+    mistakes: [
+      'Jumping to code before naming the classes and what each one owns. Interviewers grade the design talk.',
+      'One giant class with lists of tuples. Use small dataclasses so fields have names.',
+      'Copying the same rule into three methods, so the part 3 change breaks one of them.',
+      'Inheritance for everything (SmallCar, MediumCar, LargeCar) when one size field would do.',
+      'Forgetting the errors: unknown plate, parking twice, a full lot. Return None or raise a clear exception and say which.',
+      'A mutable default like def __init__(self, items=[]): every object shares one list. Use None or field(default_factory=list).',
+    ],
+    variants: ['Library with holds and late fees', 'Elevator controller', 'Vending machine', 'File system (mkdir, ls, write, read)', 'LRU and LFU cache', 'In memory key value store with transactions'],
+    problems: ['minimum-stack', 'implement-prefix-tree', 'time-based-key-value-store', 'lru-cache', 'design-twitter', 'design-word-search-data-structure'],
+    check: [
+      { q: 'In a parking lot design, where should the fee per hour for each vehicle size live?', options: ['Copied into park and checkout', 'In one RATE table (or a method on the vehicle) that checkout reads', 'In a global variable that park updates', 'Hard coded in the test'], answer: 1,
+        why: 'One source of truth. When the interviewer changes the prices in part 3, you edit one line and nothing else breaks.',
+        whyNot: ['Two copies drift apart the first time a rule changes.', null, 'park has nothing to do with fees, and shared mutable state is hard to reason about.', 'Tests check behavior, they are not where rules live.'] },
+      { q: 'You need Truck to set up everything Vehicle does, plus axles. What goes first in Truck.__init__?', options: ['self.axles = axles', 'super().__init__(plate)', 'Vehicle = Truck', 'Nothing, Python calls the parent automatically'], answer: 1,
+        why: 'Python does not call the parent __init__ for you once you define your own. super().__init__(plate) runs the parent setup, then you add what is new.',
+        whyNot: ['That works, but plate is never set because the parent never ran.', null, 'That rebinds a name, it does not set anything up.', 'Defining __init__ in the child replaces the parent one, so nothing runs unless you call super().'] },
+      { q: 'Why is def __init__(self, items=[]) a bug?', options: ['Lists are not allowed as defaults', 'The default list is created once and shared by every object', 'It makes items read only', 'It is slower'], answer: 1,
+        why: 'Default values are evaluated once when the function is defined. Every object that uses the default appends to the same list. Use items=None then items = items or [], or field(default_factory=list) in a dataclass.',
+        whyNot: ['They are allowed, which is why the bug is easy to write.', null, 'Lists stay mutable.', 'Speed is not the issue, shared state is.'] },
+      { q: 'What does @dataclass write for you?', options: ['Only __init__', '__init__, __repr__ and __eq__ from the fields', 'A database table', 'Getters and setters for every field'], answer: 1,
+        why: 'From the annotated fields it generates __init__, a readable __repr__ and field by field __eq__. order=True adds comparisons, frozen=True makes it immutable and hashable.',
+        whyNot: ['It writes more than __init__.', null, 'It is plain Python, no storage.', 'Fields are plain attributes. Use @property when you need logic on read.'] },
+    ],
+  },
 ];
 
 for (const l of LESSONS) l.check.push(...(EXTRA_CHECKS[l.id] ?? []));
@@ -625,7 +723,7 @@ export const LESSON_BY_ID = Object.fromEntries(LESSONS.map((l) => [l.id, l])) as
 /** Best lesson for a drill pattern id (first lesson that drills it). */
 export const LESSON_FOR_PATTERN: Partial<Record<PatternId, string>> = {
   arrays: 'hashing', 'two-pointers': 'two-pointers', 'sliding-window': 'sliding-window', stack: 'monotonic-stack',
-  'binary-search': 'binary-search', 'linked-list': 'reverse-ll', trees: 'tree-traversal', heaps: 'top-k',
+  'binary-search': 'binary-search', 'linked-list': 'reverse-ll', 'ds-scratch': 'oop', trees: 'tree-traversal', heaps: 'top-k',
   backtracking: 'backtracking', graphs: 'bfs', 'adv-graphs': 'dfs', 'dp-1d': 'dp', 'dp-2d': 'dp', greedy: 'intervals',
 };
 

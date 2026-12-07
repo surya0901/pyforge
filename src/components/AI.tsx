@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COMPANY_NAME } from '../data/meta';
 import { NC_SECTIONS, NEETCODE } from '../data/neetcode';
 import { areaStats } from '../lib/coach';
+import { logRep, profileFactLines } from '../lib/stories';
 import { API_KEY, GEMINI_KEY, getSample, type SampleFn } from '../lib/cloud';
 import type { CompanyId, Progress } from '../types';
 import { Button, Card } from './ui';
@@ -15,7 +16,7 @@ export function useSample() {
 }
 
 /** Renders plain text with blank-line paragraphs and "- " bullets, no markdown library. */
-function Prose({ text }: { text: string }) {
+export function Prose({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/);
   return (
     <div className="space-y-3 leading-relaxed text-zinc-200">
@@ -33,7 +34,7 @@ function Prose({ text }: { text: string }) {
   );
 }
 
-function useStream() {
+export function useStream() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -107,18 +108,22 @@ export function BehavioralPractice({ question, company }: { question: string; co
 
   const grade = () => {
     if (!sample || answer.trim().length < 40) return;
+    logRep({ at: Date.now(), theme: 'company', score: starCheck(answer).score, words: answer.trim().split(/\s+/).length });
     const who = company ? COMPANY_NAME[company] : 'a top tech company';
     run(sample, `You are a strict but kind behavioral interviewer at ${who} hiring a new grad software engineer.
 Question: "${question}"
 Candidate's answer (spoken style, may be rough):
 """${answer.slice(0, 4000)}"""
 
+The candidate's real resume facts (true; do not add any others):
+${profileFactLines()}
+
 Grade it. Plain text, short headings, "- " bullets, no markdown symbols:
 Score: X/10, one sentence why.
 STAR check: say which of Situation, Task, Action, Result are clear or missing.
 What ${who} interviewers would like: 2 bullets tied to the company's known values.
 Fix these: 3 specific bullets (use "I" not "we", add a number to the result, cut filler...).
-Tighter version: rewrite the answer in about 120 words using ONLY facts the candidate gave; mark any missing detail as [add: ...] instead of inventing it.`);
+Tighter version: rewrite the answer in about 150 words using ONLY facts the candidate gave or the resume facts above, mark any missing detail as [add: ...] instead of inventing it.`);
   };
 
   return (
@@ -180,7 +185,7 @@ function LocalGrade({ question, answer, setAnswer }: { question: string; answer:
         placeholder="Type your answer the way you would say it out loud…"
         className="w-full resize-y rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-violet-500" />
       <div className="flex items-center gap-3">
-        <Button onClick={() => setRes(starCheck(answer))} disabled={answer.trim().length < 40}>Check my answer</Button>
+        <Button onClick={() => { const r = starCheck(answer); setRes(r); logRep({ at: Date.now(), theme: 'company', score: r.score, words: r.words }); }} disabled={answer.trim().length < 40}>Check my answer</Button>
         {answer.trim().length < 40 && <span className="text-sm text-zinc-500">Write at least a few sentences first.</span>}
       </div>
       {res && (

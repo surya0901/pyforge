@@ -3313,6 +3313,1154 @@ export const PRACTICAL: PracticalProblem[] = [
   ]
  },
  {
+  "id": "parking-lot",
+  "title": "Parking lot (object-oriented design)",
+  "minutes": 40,
+  "companies": [
+   "amazon",
+   "microsoft",
+   "google",
+   "meta",
+   "apple"
+  ],
+  "source": "\"Design a parking lot\" is the classic object-oriented design round at Amazon and Microsoft, and a common low-level design question at Google and Meta.",
+  "starter": "class ParkingLot:\n    def __init__(self, spots):\n        # spots: {\"small\": 2, \"medium\": 1, \"large\": 1}\n        pass\n\n    def park(self, plate, size):\n        pass\n\n    def leave(self, plate):\n        pass\n\n    def free(self, size):\n        pass",
+  "reference": "from dataclasses import dataclass, field\n\nSIZES = ['small', 'medium', 'large']\nRATE = {'small': 2, 'medium': 3, 'large': 5}   # dollars per started hour, by vehicle size\n\n@dataclass\nclass Spot:\n    size: str\n    n: int\n    plate: str | None = None\n\n    @property\n    def id(self):\n        return f'{self.size}-{self.n}'\n\n@dataclass\nclass Ticket:\n    plate: str\n    size: str\n    spot: Spot\n    t_in: int = 0\n\nclass ParkingLot:\n    def __init__(self, spots):\n        self.spots = {s: [Spot(s, i + 1) for i in range(spots.get(s, 0))] for s in SIZES}\n        self.tickets = {}        # plate -> Ticket\n        self.passes = set()\n        self.collected = 0\n\n    def _find(self, size):\n        for s in SIZES[SIZES.index(size):]:          # same size first, then bigger\n            for spot in self.spots[s]:\n                if spot.plate is None:\n                    return spot\n        return None\n\n    def park(self, plate, size, t=0):\n        if plate in self.tickets or size not in SIZES:\n            return None\n        spot = self._find(size)\n        if spot is None:\n            return None\n        spot.plate = plate\n        self.tickets[plate] = Ticket(plate, size, spot, t)\n        return spot.id\n\n    def leave(self, plate):\n        tk = self.tickets.pop(plate, None)\n        if tk is None:\n            return None\n        tk.spot.plate = None\n        return tk.spot.id\n\n    def free(self, size):\n        return sum(1 for spot in self.spots.get(size, []) if spot.plate is None)\n\n    def checkin(self, plate, size, t):\n        return self.park(plate, size, t)\n\n    def checkout(self, plate, t):\n        tk = self.tickets.get(plate)\n        if tk is None:\n            return -1\n        self.leave(plate)\n        if plate in self.passes:\n            return 0\n        hours = max(1, -(-(t - tk.t_in) // 60))      # every started hour, at least one\n        fee = hours * RATE[tk.size]\n        self.collected += fee\n        return fee\n\n    def add_pass(self, plate):\n        self.passes.add(plate)\n\n    def revenue(self):\n        return self.collected",
+  "parts": [
+   {
+    "title": "Park and leave",
+    "func": "ParkingLot",
+    "kind": "build",
+    "prompt": "ParkingLot(spots) takes counts per size, like {\"small\": 2, \"medium\": 1, \"large\": 1}. Spots are named \"small-1\", \"small-2\", \"medium-1\" and so on. park(plate, size) puts a vehicle of that size in the lowest numbered free spot of its own size, or else the smallest bigger size that has room, and returns the spot name. It returns None if nothing fits or the plate is already parked. leave(plate) frees the spot and returns its name, or None if the plate is not parked. free(size) returns how many spots of exactly that size are free.",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "small": 1,
+          "medium": 1,
+          "large": 1
+         }
+        ]
+       ],
+       [
+        "park",
+        [
+         "A1",
+         "small"
+        ]
+       ],
+       [
+        "park",
+        [
+         "A2",
+         "small"
+        ]
+       ],
+       [
+        "park",
+        [
+         "A3",
+         "small"
+        ]
+       ],
+       [
+        "park",
+        [
+         "A4",
+         "small"
+        ]
+       ],
+       [
+        "free",
+        [
+         "large"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "small-1",
+       "medium-1",
+       "large-1",
+       null,
+       0
+      ],
+      "label": "fills same size first, then bigger",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "small": 2
+         }
+        ]
+       ],
+       [
+        "park",
+        [
+         "A1",
+         "small"
+        ]
+       ],
+       [
+        "park",
+        [
+         "A2",
+         "small"
+        ]
+       ],
+       [
+        "leave",
+        [
+         "A1"
+        ]
+       ],
+       [
+        "park",
+        [
+         "A3",
+         "small"
+        ]
+       ],
+       [
+        "free",
+        [
+         "small"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "small-1",
+       "small-2",
+       "small-1",
+       "small-1",
+       0
+      ],
+      "label": "leave frees the spot for reuse",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "small": 3,
+          "large": 1
+         }
+        ]
+       ],
+       [
+        "park",
+        [
+         "T1",
+         "large"
+        ]
+       ],
+       [
+        "park",
+        [
+         "T2",
+         "large"
+        ]
+       ],
+       [
+        "free",
+        [
+         "small"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "large-1",
+       null,
+       3
+      ],
+      "label": "hidden: big vehicle never takes a small spot",
+      "hidden": true
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "medium": 2
+         }
+        ]
+       ],
+       [
+        "park",
+        [
+         "X",
+         "medium"
+        ]
+       ],
+       [
+        "park",
+        [
+         "X",
+         "medium"
+        ]
+       ],
+       [
+        "leave",
+        [
+         "nope"
+        ]
+       ],
+       [
+        "free",
+        [
+         "medium"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "medium-1",
+       null,
+       null,
+       1
+      ],
+      "label": "hidden: double park and unknown plate",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "a size with no spots at all",
+     "the same plate parked twice",
+     "leaving with a plate that is not parked",
+     "reusing the lowest numbered spot after someone leaves"
+    ]
+   },
+   {
+    "title": "Tickets and fees",
+    "func": "ParkingLot",
+    "kind": "build",
+    "prompt": "Add checkin(plate, size, t) which parks like park and records the time t in minutes, and checkout(plate, t) which frees the spot and returns the fee. Fees go by the vehicle size, not the spot: small $2, medium $3, large $5 for every started hour, with at least one hour. checkout returns -1 if the plate is not parked. park and leave from part 1 must keep working.",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "small": 1,
+          "large": 1
+         }
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "A",
+         "small",
+         0
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "B",
+         "large",
+         30
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "A",
+         61
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "B",
+         30
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "B",
+         99
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "small-1",
+       "large-1",
+       4,
+       5,
+       -1
+      ],
+      "label": "started hours round up",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "large": 1
+         }
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "A",
+         "small",
+         10
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "A",
+         190
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "large-1",
+       6
+      ],
+      "label": "small car in a big spot pays the small rate",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "medium": 1
+         }
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "M",
+         "medium",
+         0
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "M",
+         60
+        ]
+       ],
+       [
+        "free",
+        [
+         "medium"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       "medium-1",
+       3,
+       1
+      ],
+      "label": "hidden: exactly one hour",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "exactly 60 minutes is one hour, 61 is two",
+     "zero minutes still costs one hour",
+     "the rate follows the vehicle, not the spot"
+    ]
+   },
+   {
+    "title": "Passes and revenue",
+    "func": "ParkingLot",
+    "kind": "build",
+    "prompt": "Add add_pass(plate): monthly pass holders pay 0 at checkout. Add revenue(): the total of every fee collected so far. Everything from parts 1 and 2 keeps working.",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "small": 2
+         }
+        ]
+       ],
+       [
+        "add_pass",
+        [
+         "P"
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "P",
+         "small",
+         0
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "Q",
+         "small",
+         0
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "P",
+         300
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "Q",
+         120
+        ]
+       ],
+       [
+        "revenue",
+        []
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       "small-1",
+       "small-2",
+       0,
+       4,
+       4
+      ],
+      "label": "pass holders park free",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        [
+         {
+          "large": 1
+         }
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "Z",
+         50
+        ]
+       ],
+       [
+        "checkin",
+        [
+         "L",
+         "large",
+         0
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "L",
+         61
+        ]
+       ],
+       [
+        "revenue",
+        []
+       ]
+      ],
+      "expected": [
+       null,
+       -1,
+       "large-1",
+       10,
+       10
+      ],
+      "label": "hidden: failed checkout adds nothing",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "a pass holder still takes a spot",
+     "a failed checkout must not change revenue"
+    ]
+   }
+  ],
+  "followups": [
+   "Which classes did you pick and why? What would a Vehicle class add?",
+   "How would you add a second floor without touching park and leave?",
+   "Two gates call park at the same moment for the last spot. What goes wrong, and how do you fix it?"
+  ]
+ },
+ {
+  "id": "library",
+  "title": "Library system (object-oriented design)",
+  "minutes": 40,
+  "companies": [
+   "amazon",
+   "microsoft",
+   "google",
+   "apple",
+   "meta"
+  ],
+  "source": "Library and checkout systems are a staple object-oriented design round: classes for books and members, a hold queue, then a rule change that tests whether your design bends or breaks.",
+  "starter": "class Library:\n    def __init__(self):\n        pass\n\n    def add_book(self, isbn, title, copies):\n        pass\n\n    def checkout(self, member, isbn):\n        pass\n\n    def return_book(self, member, isbn):\n        pass\n\n    def available(self, isbn):\n        pass",
+  "reference": "from collections import deque\nfrom dataclasses import dataclass, field\n\nLIMIT = 3          # books a member may hold at once\nLOAN_DAYS = 14\nLATE_CENTS = 25    # per day late\nBLOCK_AT = 500     # owing this much blocks new checkouts\n\n@dataclass\nclass Book:\n    isbn: str\n    title: str\n    copies: int\n    out: int = 0\n    holds: deque = field(default_factory=deque)\n    reserved: list = field(default_factory=list)    # members a returned copy is kept for\n\n    def free(self):\n        return self.copies - self.out - len(self.reserved)\n\n@dataclass\nclass Member:\n    name: str\n    loans: dict = field(default_factory=dict)       # isbn -> due day\n    owes: int = 0\n\nclass Library:\n    def __init__(self):\n        self.books = {}\n        self.members = {}\n\n    def _m(self, name):\n        return self.members.setdefault(name, Member(name))\n\n    def add_book(self, isbn, title, copies):\n        if isbn in self.books:\n            self.books[isbn].copies += copies\n        else:\n            self.books[isbn] = Book(isbn, title, copies)\n\n    def checkout(self, member, isbn, day=0):\n        b, m = self.books.get(isbn), self._m(member)\n        if b is None or isbn in m.loans or len(m.loans) >= LIMIT or m.owes >= BLOCK_AT:\n            return False\n        if member in b.reserved:\n            b.reserved.remove(member)\n        elif b.free() <= 0:\n            return False\n        if member in b.holds:\n            b.holds.remove(member)\n        b.out += 1\n        m.loans[isbn] = day + LOAN_DAYS\n        return True\n\n    def return_book(self, member, isbn, day=None):\n        m = self.members.get(member)\n        if m is None or isbn not in m.loans:\n            return False\n        due = m.loans.pop(isbn)\n        if day is not None and day > due:\n            m.owes += (day - due) * LATE_CENTS\n        b = self.books[isbn]\n        b.out -= 1\n        if b.holds:\n            b.reserved.append(b.holds.popleft())\n        return True\n\n    def available(self, isbn):\n        b = self.books.get(isbn)\n        return b.free() if b else 0\n\n    def hold(self, member, isbn):\n        b = self.books.get(isbn)\n        if b is None:\n            return 0\n        if member in b.reserved:\n            return 0\n        if member not in b.holds:\n            b.holds.append(member)\n        return list(b.holds).index(member) + 1\n\n    def fees(self, member):\n        m = self.members.get(member)\n        return m.owes if m else 0\n\n    def pay(self, member, cents):\n        m = self._m(member)\n        m.owes = max(0, m.owes - cents)\n        return m.owes",
+  "parts": [
+   {
+    "title": "Books and checkouts",
+    "func": "Library",
+    "kind": "build",
+    "prompt": "add_book(isbn, title, copies) adds copies (adding the same isbn again adds more copies). checkout(member, isbn) returns True and lends a copy if one is free, the member does not already have this book, and the member has fewer than 3 books out. Otherwise False. return_book(member, isbn) returns True if that member had the book, else False. available(isbn) returns free copies (0 for an unknown isbn).",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "111",
+         "Dune",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "111"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ben",
+         "111"
+        ]
+       ],
+       [
+        "available",
+        [
+         "111"
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ana",
+         "111"
+        ]
+       ],
+       [
+        "available",
+        [
+         "111"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       true,
+       false,
+       0,
+       true,
+       1
+      ],
+      "label": "lend and return",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         1
+        ]
+       ],
+       [
+        "add_book",
+        [
+         "2",
+         "B",
+         1
+        ]
+       ],
+       [
+        "add_book",
+        [
+         "3",
+         "C",
+         1
+        ]
+       ],
+       [
+        "add_book",
+        [
+         "4",
+         "D",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "1"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "2"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "3"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "4"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       true,
+       true,
+       true,
+       false
+      ],
+      "label": "three book limit",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "9",
+         "X",
+         2
+        ]
+       ],
+       [
+        "add_book",
+        [
+         "9",
+         "X",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "9"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "9"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "404"
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ben",
+         "9"
+        ]
+       ],
+       [
+        "available",
+        [
+         "9"
+        ]
+       ],
+       [
+        "available",
+        [
+         "404"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       null,
+       true,
+       false,
+       false,
+       false,
+       2,
+       0
+      ],
+      "label": "hidden: same book twice, unknown isbn, wrong member",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "adding the same isbn twice",
+     "an unknown isbn",
+     "returning a book the member never had",
+     "the fourth book"
+    ]
+   },
+   {
+    "title": "Holds",
+    "func": "Library",
+    "kind": "build",
+    "prompt": "Add hold(member, isbn): join the wait list and return your place (1 is first). Holding again returns your current place. When a copy comes back and someone is waiting, that copy is kept for the first person in line: available() does not count it and nobody else can check it out, but that person can. Checking out removes you from the line.",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "1"
+        ]
+       ],
+       [
+        "hold",
+        [
+         "ben",
+         "1"
+        ]
+       ],
+       [
+        "hold",
+        [
+         "cy",
+         "1"
+        ]
+       ],
+       [
+        "hold",
+        [
+         "ben",
+         "1"
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ana",
+         "1"
+        ]
+       ],
+       [
+        "available",
+        [
+         "1"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "cy",
+         "1"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ben",
+         "1"
+        ]
+       ],
+       [
+        "hold",
+        [
+         "cy",
+         "1"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       true,
+       1,
+       2,
+       1,
+       true,
+       0,
+       false,
+       true,
+       1
+      ],
+      "label": "a returned copy waits for the first hold",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         2
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "1"
+        ]
+       ],
+       [
+        "hold",
+        [
+         "ben",
+         "1"
+        ]
+       ],
+       [
+        "available",
+        [
+         "1"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "cy",
+         "1"
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ana",
+         "1"
+        ]
+       ],
+       [
+        "available",
+        [
+         "1"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ben",
+         "1"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       true,
+       1,
+       1,
+       true,
+       true,
+       0,
+       true
+      ],
+      "label": "hidden: copies without holds stay free",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "holding twice keeps your place",
+     "a free copy is not taken by a hold queue that is empty",
+     "only the person at the front can take a kept copy"
+    ]
+   },
+   {
+    "title": "Due dates and late fees",
+    "func": "Library",
+    "kind": "build",
+    "prompt": "checkout(member, isbn, day) and return_book(member, isbn, day) now take an optional day number (day defaults to 0 on checkout, and a return with no day charges nothing). A loan is due 14 days after checkout. Each day late costs 25 cents. fees(member) returns cents owed. pay(member, cents) lowers what is owed (never below 0) and returns what is left. A member who owes 500 cents or more cannot check out. Parts 1 and 2 keep working.",
+    "tests": [
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         1
+        ]
+       ],
+       [
+        "add_book",
+        [
+         "2",
+         "B",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "1",
+         0
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ana",
+         "1",
+         34
+        ]
+       ],
+       [
+        "fees",
+        [
+         "ana"
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "2",
+         34
+        ]
+       ],
+       [
+        "pay",
+        [
+         "ana",
+         200
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "2",
+         35
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       null,
+       true,
+       true,
+       500,
+       false,
+       300,
+       true
+      ],
+      "label": "late return, block, pay",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "ana",
+         "1",
+         5
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "ana",
+         "1",
+         19
+        ]
+       ],
+       [
+        "fees",
+        [
+         "ana"
+        ]
+       ],
+       [
+        "fees",
+        [
+         "nobody"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       true,
+       true,
+       0,
+       0
+      ],
+      "label": "on time costs nothing",
+      "hidden": false
+     },
+     {
+      "args": [
+       [
+        "__init__",
+        []
+       ],
+       [
+        "add_book",
+        [
+         "1",
+         "A",
+         1
+        ]
+       ],
+       [
+        "checkout",
+        [
+         "b",
+         "1",
+         0
+        ]
+       ],
+       [
+        "return_book",
+        [
+         "b",
+         "1",
+         16
+        ]
+       ],
+       [
+        "pay",
+        [
+         "b",
+         1000
+        ]
+       ],
+       [
+        "fees",
+        [
+         "b"
+        ]
+       ]
+      ],
+      "expected": [
+       null,
+       null,
+       true,
+       true,
+       0,
+       0
+      ],
+      "label": "hidden: overpaying stops at zero",
+      "hidden": true
+     }
+    ],
+    "edges": [
+     "returning on the due day is not late",
+     "a return with no day",
+     "paying more than you owe",
+     "exactly 500 cents blocks"
+    ]
+   }
+  ],
+  "followups": [
+   "Which state lives on Book and which on Member, and why?",
+   "The rules change again: students may borrow 5 books. Where does that change go in your design?",
+   "How would you notify the next person in line when their copy comes back?"
+  ]
+ },
+ {
   "id": "fx-arbitrage",
   "title": "Currency conversion and arbitrage",
   "minutes": 35,

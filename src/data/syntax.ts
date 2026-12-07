@@ -3,6 +3,7 @@ import type { SyntaxExercise } from '../types';
 type S = Omit<SyntaxExercise, 'kind'>;
 const s = (x: S): SyntaxExercise => ({ kind: 'syntax', ...x });
 const QUANT = ['citadel', 'hrt', 'janestreet'] as const;
+const BIG = ['amazon', 'microsoft', 'google', 'meta', 'apple', 'netflix', 'nvidia', 'openai'] as const;
 
 export const SYNTAX: SyntaxExercise[] = [
   // ───────────── Arrays & Hashing ─────────────
@@ -1157,5 +1158,232 @@ class OrderBook:
       { answers: ['(-price, qty)'], intent: 'negate so the highest bid sits at index 0' },
       { answers: ['-self.bids[0][0]'], intent: 'peek top bid price, un-negated' },
     ],
+  }),
+  // ───────────── Classes, errors and real world Python ─────────────
+  s({
+    id: 'syn-oop-class', title: 'A class with __init__ and __repr__', pattern: 'ds-scratch', difficulty: 'easy',
+    companies: [...BIG],
+    prompt: 'A bank account that starts at a balance, can deposit, and prints nicely.',
+    code: `class Account:
+    def __0__(self, owner, balance=0):
+        self.owner = owner
+        __1__
+
+    def deposit(self, amount):
+        self.balance += amount
+        return __2__
+
+    def __repr__(self):
+        return __3__`,
+    blanks: [
+      { answers: ['__init__'], intent: 'the constructor method name' },
+      { answers: ['self.balance = balance'], intent: 'store the argument on the object' },
+      { answers: ['self.balance'], intent: 'return the new balance' },
+      { answers: ["f'Account({self.owner!r}, {self.balance})'", 'f"Account({self.owner!r}, {self.balance})"'], intent: "f-string like Account('ana', 50), !r adds quotes" },
+    ],
+  }),
+  s({
+    id: 'syn-oop-dataclass', title: '@dataclass with a list field', pattern: 'ds-scratch', difficulty: 'easy',
+    companies: [...BIG],
+    prompt: 'A Member with a name and a list of borrowed books, without the shared default bug.',
+    code: `from dataclasses import dataclass, field
+
+__0__
+class Member:
+    name: str
+    books: list = __1__
+    owes: int = 0
+
+a, b = Member('ana'), Member('ben')
+a.books.append('Dune')
+print(b.books)   # must print []`,
+    blanks: [
+      { answers: ['@dataclass'], intent: 'decorator that writes __init__, __repr__ and __eq__' },
+      { answers: ['field(default_factory=list)'], intent: 'a fresh list for every object, never books: list = []' },
+    ],
+    note: 'A plain [] default would be shared by every Member. default_factory calls list() once per object.',
+  }),
+  s({
+    id: 'syn-oop-order', title: 'Make objects sortable (__lt__)', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG, ...QUANT],
+    prompt: 'Orders sort by price, then by time, so they work in sorted() and heapq.',
+    code: `class Order:
+    def __init__(self, price, t):
+        self.price, self.t = price, t
+
+    def __0__(self, other):
+        return __1__
+
+import heapq
+h = []
+heapq.heappush(h, Order(101, 2))
+heapq.heappush(h, Order(100, 5))
+print(h[0].price)   # 100`,
+    blanks: [
+      { answers: ['__lt__'], intent: 'the "less than" method that sorted() and heapq call' },
+      { answers: ['(self.price, self.t) < (other.price, other.t)'], intent: 'compare tuples: price first, then time breaks ties' },
+    ],
+    note: '@dataclass(order=True) writes this for you from the field order.',
+  }),
+  s({
+    id: 'syn-oop-property', title: '@property with validation', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'temperature reads like a field but refuses values below absolute zero.',
+    code: `class Sensor:
+    def __init__(self, c):
+        self.celsius = c          # goes through the setter below
+
+    __0__
+    def celsius(self):
+        return self._c
+
+    __1__
+    def celsius(self, value):
+        if value < -273.15:
+            __2__
+        self._c = value`,
+    blanks: [
+      { answers: ['@property'], intent: 'turn the getter into an attribute read' },
+      { answers: ['@celsius.setter'], intent: 'the setter for that same property' },
+      { answers: ["raise ValueError('below absolute zero')", 'raise ValueError("below absolute zero")', 'raise ValueError'], intent: 'reject bad input with the right built in error' },
+    ],
+  }),
+  s({
+    id: 'syn-oop-inherit', title: 'Inheritance and super()', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'A Truck is a Vehicle with axles, and its fee depends on them.',
+    code: `class Vehicle:
+    rate = 3
+    def __init__(self, plate):
+        self.plate = plate
+    def fee(self, hours):
+        return hours * self.rate
+
+class Truck(__0__):
+    rate = 5
+    def __init__(self, plate, axles):
+        __1__
+        self.axles = axles
+    def fee(self, hours):
+        return __2__ + 2 * self.axles
+
+print(Truck('T1', 3).fee(2))   # 2*5 + 6 = 16`,
+    blanks: [
+      { answers: ['Vehicle'], intent: 'the parent class' },
+      { answers: ['super().__init__(plate)'], intent: 'run the parent setup so plate is stored' },
+      { answers: ['super().fee(hours)'], intent: "reuse the parent's fee, which uses Truck's rate" },
+    ],
+  }),
+  s({
+    id: 'syn-oop-abc', title: 'Abstract base class', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'Every payment method must implement pay, and the base class cannot be created on its own.',
+    code: `from abc import ABC, abstractmethod
+
+class Payment(__0__):
+    __1__
+    def pay(self, cents): ...
+
+class Card(Payment):
+    def pay(self, cents):
+        return f'charged {cents}'
+
+methods: list[Payment] = [Card()]
+print(methods[0].pay(500))`,
+    blanks: [
+      { answers: ['ABC'], intent: 'inherit from the abstract base helper' },
+      { answers: ['@abstractmethod'], intent: 'subclasses must override this, Payment() now raises TypeError' },
+    ],
+  }),
+  s({
+    id: 'syn-try-except', title: 'try / except / else / finally', pattern: 'ds-scratch', difficulty: 'easy',
+    companies: [...BIG],
+    prompt: 'Parse a number, fall back to 0 on bad input, and always log that you tried.',
+    code: `def parse(text):
+    __0__
+        n = int(text)
+    __1__ ValueError:
+        return 0
+    __2__:
+        return n * 2       # runs only if no error
+    __3__:
+        print('parsed', text)`,
+    blanks: [
+      { answers: ['try:'], intent: 'start the guarded block' },
+      { answers: ['except'], intent: 'catch only the error you expect' },
+      { answers: ['else'], intent: 'runs when the try block raised nothing' },
+      { answers: ['finally'], intent: 'always runs, error or not' },
+    ],
+    note: 'Catch the narrowest error. A bare except: also swallows typos and Ctrl+C.',
+  }),
+  s({
+    id: 'syn-custom-error', title: 'Custom exception and re-raise', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'Raise a clear domain error when a book is unavailable, keeping the original cause.',
+    code: `class NotAvailable(__0__):
+    pass
+
+def checkout(stock, isbn):
+    try:
+        if stock[isbn] == 0:
+            raise NotAvailable(isbn)
+        stock[isbn] -= 1
+    except KeyError as e:
+        raise NotAvailable(isbn) __1__
+
+try:
+    checkout({}, '404')
+except NotAvailable as err:
+    print('nope', err)`,
+    blanks: [
+      { answers: ['Exception'], intent: 'custom errors subclass Exception, not BaseException' },
+      { answers: ['from e'], intent: 'chain the cause so the traceback shows the KeyError too' },
+    ],
+  }),
+  s({
+    id: 'syn-with', title: 'with: files and your own context manager', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'Read lines safely, and time a block with a context manager.',
+    code: `import time
+from contextlib import contextmanager
+
+def first_lines(path, k):
+    __0__ open(path) as f:
+        return [line.rstrip('\\n') for _, line in zip(range(k), f)]
+
+@contextmanager
+def timer(label):
+    start = time.perf_counter()
+    try:
+        __1__
+    finally:
+        print(label, time.perf_counter() - start)`,
+    blanks: [
+      { answers: ['with'], intent: 'closes the file even if an error happens' },
+      { answers: ['yield'], intent: 'hand control to the with block, then resume after it' },
+    ],
+  }),
+  s({
+    id: 'syn-requests', title: 'HTTP call the safe way (requests)', pattern: 'ds-scratch', difficulty: 'medium',
+    companies: [...BIG],
+    prompt: 'Fetch JSON with a timeout, fail loudly on HTTP errors, and retry twice on timeouts.',
+    code: `import requests
+
+def get_json(url, tries=3):
+    for attempt in range(tries):
+        try:
+            r = requests.get(url, __0__)
+            __1__
+            return __2__
+        except requests.exceptions.Timeout:
+            if attempt == tries - 1:
+                __3__`,
+    blanks: [
+      { answers: ['timeout=5', 'timeout=10', 'timeout=3'], intent: 'never wait forever: set a timeout in seconds' },
+      { answers: ['r.raise_for_status()'], intent: 'turn a 4xx or 5xx into an exception' },
+      { answers: ['r.json()'], intent: 'parse the body as JSON' },
+      { answers: ['raise'], intent: 're-raise the last timeout once retries run out' },
+    ],
+    note: 'Practice this one in the Build lab too: requests is not available in the browser runner.',
   }),
 ];

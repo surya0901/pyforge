@@ -28,7 +28,7 @@ export const ROADMAP: RoadNode[] = [
   { id: 'adv-graphs', x: 34, row: 5, parents: ['heaps', 'graphs'], lessons: ['dfs', 'bfs'], short: 'Advanced Graphs' },
   { id: 'graphs', x: 60, row: 5, parents: ['backtracking'], lessons: ['dfs', 'bfs', 'matrix'], short: 'Graphs' },
   { id: 'dp-1d', x: 86, row: 5, parents: ['backtracking'], lessons: ['dp'], short: '1-D DP' },
-  { id: 'ds-scratch', x: 74, row: 3, parents: ['linked-list'], lessons: [], short: 'DS from scratch' },
+  { id: 'ds-scratch', x: 74, row: 3, parents: ['linked-list'], lessons: ['oop'], short: 'DS from scratch' },
   { id: 'dp-2d', x: 60, row: 6, parents: ['graphs', 'dp-1d'], lessons: ['dp'], short: '2-D DP' },
   { id: 'bits', x: 86, row: 6, parents: ['dp-1d'], lessons: [], short: 'Bit Manipulation' },
   { id: 'math', x: 86, row: 7, parents: ['bits'], lessons: [], short: 'Math & Geometry' },

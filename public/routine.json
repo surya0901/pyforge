@@ -1,0 +1,544 @@
+{
+  "about": "Surya's daily Pyforge routine. Same order every day. Read by the 6 AM email.",
+  "site": "https://surya0901.github.io/pyforge/",
+  "how_to_pick_today": {
+    "timezone": "America/New_York",
+    "day": "Take today's date in America/New_York and use days[<weekday name in lower case>], for example days.monday.",
+    "week": "week = ((anchor_week - 1 + floor((today - anchor_date) in days / 7)) mod 10) + 1. Then use the entry in weeks whose range contains week.",
+    "anchor_date": "2026-12-07",
+    "anchor_week": 3
+  },
+  "order_rule": "Do the blocks in order. Easy win first, hardest thinking while fresh, applications before you are tired, interview reps, build, then wind down.",
+  "minimum_day": "On a rough day do only: 1 NeetCode problem, 1 story out loud, 5 applications. Never miss two days in a row.",
+  "blocks": [
+    {
+      "id": "warm",
+      "name": "Warm up",
+      "time": "8:30 AM",
+      "why": "Start with a small win. Recall practice first thing gets you moving and makes old material stick."
+    },
+    {
+      "id": "deep",
+      "name": "Deep work",
+      "time": "8:45 AM",
+      "why": "Your sharpest hours go to the hardest thinking. Phone in another room."
+    },
+    {
+      "id": "apply",
+      "name": "Applications",
+      "time": "11:00 AM",
+      "why": "This is what gets interviews, so it happens before you are tired."
+    },
+    {
+      "id": "reps",
+      "name": "Interview reps",
+      "time": "2:30 PM",
+      "why": "Practice under pressure so real interviews feel normal."
+    },
+    {
+      "id": "build",
+      "name": "Build",
+      "time": "4:00 PM",
+      "why": "Real projects become new stories and resume lines."
+    },
+    {
+      "id": "close",
+      "name": "Wind down",
+      "time": "9:00 PM",
+      "why": "Say one story out loud, then write tomorrow's first step so tomorrow starts without deciding anything."
+    }
+  ],
+  "days": {
+    "sunday": {
+      "note": "Sunday is light on purpose: review, one story, a few applications, then rest.",
+      "total_minutes": 112,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 15 applications (list is under the Today checklist)",
+          "minutes": 75,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs (C and C++ today)",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "monday": {
+      "note": "Weekday plan.",
+      "total_minutes": 372,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Learn today's pattern lesson and pass its quick checks",
+          "minutes": 15,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Pattern finder: one session",
+          "minutes": 15,
+          "page": "Pattern finder"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 30 applications (list is under the Today checklist)",
+          "minutes": 150,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
+          "minutes": 30,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "tuesday": {
+      "note": "Weekday plan. Drills are C and C++ today.",
+      "total_minutes": 372,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Learn today's pattern lesson and pass its quick checks",
+          "minutes": 15,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Pattern finder: one session",
+          "minutes": 15,
+          "page": "Pattern finder"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 30 applications (list is under the Today checklist)",
+          "minutes": 150,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs (C and C++ today)",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
+          "minutes": 30,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "wednesday": {
+      "note": "Weekday plan.",
+      "total_minutes": 372,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Learn today's pattern lesson and pass its quick checks",
+          "minutes": 15,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Pattern finder: one session",
+          "minutes": 15,
+          "page": "Pattern finder"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 30 applications (list is under the Today checklist)",
+          "minutes": 150,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
+          "minutes": 30,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "thursday": {
+      "note": "Weekday plan. Drills are C and C++ today.",
+      "total_minutes": 372,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Learn today's pattern lesson and pass its quick checks",
+          "minutes": 15,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Pattern finder: one session",
+          "minutes": 15,
+          "page": "Pattern finder"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 30 applications (list is under the Today checklist)",
+          "minutes": 150,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs (C and C++ today)",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
+          "minutes": 30,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "friday": {
+      "note": "Weekday plan.",
+      "total_minutes": 372,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Learn today's pattern lesson and pass its quick checks",
+          "minutes": 15,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Pattern finder: one session",
+          "minutes": 15,
+          "page": "Pattern finder"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 30 applications (list is under the Today checklist)",
+          "minutes": 150,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "reps",
+          "title": "Bug hunter: 3 programs",
+          "minutes": 12,
+          "page": "Bug hunter"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
+          "minutes": 30,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    },
+    "saturday": {
+      "note": "Saturday: fewer applications, a full timed OA and a long build block.",
+      "total_minutes": 390,
+      "items": [
+        {
+          "block": "warm",
+          "title": "Flashcards: 15 cards (deck picked on the Today page)",
+          "minutes": 12,
+          "page": "Today"
+        },
+        {
+          "block": "deep",
+          "title": "Solve today's 2 NeetCode problems: plan and code here, then submit from memory on NeetCode",
+          "minutes": 80,
+          "page": "Today"
+        },
+        {
+          "block": "apply",
+          "title": "Submit 20 applications (list is under the Today checklist)",
+          "minutes": 100,
+          "page": "Today"
+        },
+        {
+          "block": "reps",
+          "title": "Mock OA: a full timed OA",
+          "minutes": 50,
+          "page": "Mock OA"
+        },
+        {
+          "block": "reps",
+          "title": "Mock interview: opens with \"tell me about yourself\", then a problem that grows",
+          "minutes": 45,
+          "page": "Mock interview"
+        },
+        {
+          "block": "build",
+          "title": "Build lab: long block",
+          "minutes": 90,
+          "page": "Build lab"
+        },
+        {
+          "block": "close",
+          "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
+          "minutes": 10,
+          "page": "Story bank"
+        },
+        {
+          "block": "close",
+          "title": "Write tomorrow's first step in the box at the bottom of the checklist",
+          "minutes": 3,
+          "page": "Today"
+        }
+      ]
+    }
+  },
+  "weeks": [
+    {
+      "weeks": [
+        1,
+        2
+      ],
+      "name": "Python fluency",
+      "focus": "Type Python without looking anything up: loops, slicing, comprehensions, f-strings.",
+      "do": [
+        "Syntax recall drills",
+        "Python flashcard deck",
+        "Python reference"
+      ]
+    },
+    {
+      "weeks": [
+        3,
+        4
+      ],
+      "name": "Lists, dicts and sets",
+      "focus": "Hash maps, two pointers and sliding window until they feel automatic.",
+      "do": [
+        "Lesson: hash maps and counting",
+        "Lesson: sliding window",
+        "NeetCode Arrays and Hashing",
+        "Pattern finder"
+      ]
+    },
+    {
+      "weeks": [
+        5,
+        6
+      ],
+      "name": "Object oriented design",
+      "focus": "Design classes out loud, then build them: parking lot, library, file system, LRU cache.",
+      "do": [
+        "Lesson: classes and object oriented design",
+        "Practical round: parking lot",
+        "Practical round: library system",
+        "Practical round: file system"
+      ]
+    },
+    {
+      "weeks": [
+        7,
+        8
+      ],
+      "name": "Libraries, APIs and errors",
+      "focus": "Call real APIs safely, handle errors, and ship a small backend with tests.",
+      "do": [
+        "Drills: classes, try/except, requests",
+        "Build lab: tests",
+        "Build lab: a REST API",
+        "Build lab: a database"
+      ]
+    },
+    {
+      "weeks": [
+        9,
+        10
+      ],
+      "name": "AI applications",
+      "focus": "Build with LLMs: calls, RAG, evals, agents.",
+      "do": [
+        "Build lab: call an LLM",
+        "Build lab: RAG",
+        "Build lab: evals",
+        "Build lab: an agent"
+      ]
+    }
+  ]
+}

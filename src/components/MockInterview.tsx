@@ -24,7 +24,7 @@ interface Score { score: number | null; evidence: string; fix: string }
 interface Card5 { scores: Record<Skill, Score>; verdict: string; summary: string; practice: string[] }
 interface Past { id: string; at: number; kind: 'coding' | 'design'; probId?: string; title: string; company: string; minutes: number; card: Card5 }
 
-/** The 9 rounds worth doing, in order: 6 coding and 3 design. Two coding, then one design. */
+/** The rounds worth doing, in order: coding (including an object oriented design round) and system design. */
 export const MOCK_PLAN: { kind: 'coding' | 'design'; id: string; company: CompanyId; why: string }[] = [
   { kind: 'coding', id: 'order-book', company: 'citadel', why: 'The classic Citadel, HRT and Jane Street round' },
   { kind: 'coding', id: 'rate-limiter', company: 'google', why: 'Shows up at big tech and banks alike' },
@@ -34,6 +34,7 @@ export const MOCK_PLAN: { kind: 'coding' | 'design'; id: string; company: Compan
   { kind: 'design', id: 'sd-rate', company: 'google', why: 'Distributed rate limiter' },
   { kind: 'coding', id: 'trade-book', company: 'hrt', why: 'Quant style data handling' },
   { kind: 'coding', id: 'file-system', company: 'microsoft', why: 'Build a class step by step' },
+  { kind: 'coding', id: 'parking-lot', company: 'amazon', why: 'The classic object oriented design round at Amazon and Microsoft' },
   { kind: 'design', id: 'sd-url', company: 'amazon', why: 'The standard design warm up' },
 ];
 export const mockHistory = (): Past[] => getLocal(HISTORY, []);
@@ -44,7 +45,7 @@ const isPass = (p: Past) => Object.values(p.card.scores).every((s) => s.score ==
 export const mockPassed = (k: 'coding' | 'design', id: string, h = mockHistory()) => runsOf(k, id, h).some(isPass);
 export function mockNext(h = mockHistory()) {
   const i = MOCK_PLAN.findIndex((x) => !mockPassed(x.kind, x.id, h));
-  return i === -1 ? null : { ...MOCK_PLAN[i], n: i + 1, title: titleOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id), tries: runsOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id, h).length };
+  return i === -1 ? null : { ...MOCK_PLAN[i], n: i + 1, total: MOCK_PLAN.length, title: titleOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id), tries: runsOf(MOCK_PLAN[i].kind, MOCK_PLAN[i].id, h).length };
 }
 export function mockDoneToday(h = mockHistory()) { const d = new Date(); d.setHours(0, 0, 0, 0); return h.filter((x) => x.at >= d.getTime()).length; }
 export const mockPassedCount = (h = mockHistory()) => MOCK_PLAN.filter((x) => mockPassed(x.kind, x.id, h)).length;
@@ -109,8 +110,8 @@ function Plan({ history, onPick, pre }: { history: Past[]; onPick: (k: 'coding' 
   return (
     <Card className="mb-6 p-5">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold text-zinc-100">Start here: 9 rounds</h3>
-        <span className="tnum text-sm text-zinc-500">{mockPassedCount(history)} of 9 passed, one round a day</span>
+        <h3 className="font-semibold text-zinc-100">Start here: {MOCK_PLAN.length} rounds</h3>
+        <span className="tnum text-sm text-zinc-500">{mockPassedCount(history)} of {MOCK_PLAN.length} passed, one round a day</span>
       </div>
       <p className="mb-3 text-sm text-zinc-500">A round counts as passed when every skill scores 3 or more. Scored a 2 somewhere? Redo it a few days later and work on what the scorecard said. The other problems below are optional.</p>
       <ol className="grid gap-2 sm:grid-cols-3">
@@ -191,7 +192,7 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
   const stages = coding ? coding.parts.map((p) => p.title) : design!.steps.map((s) => s.title);
   const co = COMPANY_NAME[company] ?? company;
   const [stage, setStage] = useState(0);
-  const [phase, setPhase] = useState<'work' | 'concept' | 'fit' | 'grading'>('work');
+  const [phase, setPhase] = useState<'intro' | 'work' | 'concept' | 'fit' | 'grading'>('intro');
   const [events, setEvents] = useState<Ev[]>([]);
   const cpp = lang === 'cpp';
   const [code, setCode] = useState(coding ? (cpp ? `// ${coding.title} in C++. Part 1: ${coding.parts[0].title}\n// Use the same function and method names as the prompt.\n#include <bits/stdc++.h>\n\n` : coding.starter + '\n') : '');
@@ -214,10 +215,8 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
 
   useEffect(() => { if (coding && !cpp) warmUp().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const first = coding
-      ? `Hi Surya, thanks for joining. This is a ${co} coding round and it grows as we go. Part one: ${coding.parts[0].prompt} Talk me through how you'd approach it before you start typing.`
-      : `Hi Surya. This is a ${co} system design round. Design ${design!.title.toLowerCase()}: ${design!.summary} Start with requirements. What would you ask me first?`;
-    interviewer(first);
+    // Real loops open with a minute of "tell me about yourself" before the problem, so every round does too.
+    interviewer(`Hi Surya, thanks for joining. I'm on the team at ${co}. Before we get into the ${kind === 'coding' ? 'coding problem' : 'design question'}, tell me a bit about yourself.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { feed.current?.scrollTo({ top: feed.current.scrollHeight }); }, [events, mic.interim]);
   // Silence nudge: coding or writing notes with the mic on but saying nothing for a minute.
@@ -257,6 +256,7 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
     const t = typed.trim();
     const evs = t ? [...events, { t: Date.now(), who: 'you' as Who, text: t }] : events;
     if (t) { setEvents(evs); setTyped(''); lastSpoke.current = Date.now(); }
+    if (phase === 'intro') return; // the interviewer just listens; press Start the problem when you're done
     if (phase === 'fit') { finish(evs); return; }
     ask(phase === 'concept' ? 'He just answered your concept question. Give one or two sentences of honest feedback on that answer (say what was missing if anything). Do not ask a new question.' : 'Respond to what he just said or did.', evs);
   };
@@ -284,7 +284,17 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
   };
   const allPass = cpp || !!res && !res.compileError && !res.timeout && !res.loadError && res.results.length > 0 && res.results.every((x) => x.ok);
 
+  const problemText = () => coding
+    ? `This is a ${co} coding round and it grows as we go. Part one: ${coding.parts[0].prompt} Talk me through how you'd approach it before you start typing.`
+    : `This is a ${co} system design round. Design ${design!.title.toLowerCase()}: ${design!.summary} Start with requirements. What would you ask me first?`;
+  const startProblem = async () => {
+    if (events.some((e) => e.who === 'you')) await ask('He just told you about himself. React like a real interviewer in one short sentence that mentions something specific he said, then say you will move to the problem. Do not ask a question and do not describe the problem.');
+    setPhase('work');
+    interviewer(problemText());
+  };
+
   const doneStage = () => {
+    if (phase === 'intro') { startProblem(); return; }
     if (phase === 'work') {
       setPhase('concept');
       ask(coding
@@ -314,7 +324,7 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
     const spoken = evs.filter((e) => e.who === 'you');
     const words = spoken.reduce((n, e) => n + e.text.split(/\s+/).length, 0);
     const mins = Math.max(1, Math.round((Date.now() - start) / 60000));
-    const prompt = `You are a ${co} interviewer writing your scorecard for a ${kind} interview with Surya, a new grad candidate. Be honest and specific, like a real debrief. ${PROFILE}\n\n${context()}\n\nRound facts: ${mins} minutes, reached ${kind === 'coding' ? 'part' : 'step'} ${stage + 1} of ${stages.length}, spoke ${words} words, longest silence while working ${Math.round(longest.current / 1000)} seconds, interviewer had to prompt him to talk ${nudges.current} times.\n\nFull transcript:\n${log(evs)}\n\nScore each skill from 1 to 4 (1 clear no hire, 2 lean no, 3 hire, 4 strong hire). Use null only when the round gave no chance to show it (for example design in a short coding round). For each give evidence (a short quote or moment from the transcript) and fix (one concrete thing to practice). Skills: concepts (understands why, not memorized), growth (handled new requirements cleanly), talking (thought out loud while working), design (clear components and trade-offs), fit (connected his real experience to this team).\nReply with only this JSON: {"scores":{"concepts":{"score":3,"evidence":"","fix":""},"growth":{...},"talking":{...},"design":{...},"fit":{...}},"verdict":"strong hire|hire|lean no hire|no hire","summary":"two sentences","practice":["up to 4 short next steps"]}`;
+    const prompt = `You are a ${co} interviewer writing your scorecard for a ${kind} interview with Surya, a new grad candidate. Be honest and specific, like a real debrief. ${PROFILE}\n\n${context()}\n\nRound facts: ${mins} minutes, reached ${kind === 'coding' ? 'part' : 'step'} ${stage + 1} of ${stages.length}, spoke ${words} words, longest silence while working ${Math.round(longest.current / 1000)} seconds, interviewer had to prompt him to talk ${nudges.current} times.\n\nFull transcript:\n${log(evs)}\n\nScore each skill from 1 to 4 (1 clear no hire, 2 lean no, 3 hire, 4 strong hire). Use null only when the round gave no chance to show it (for example design in a short coding round). For each give evidence (a short quote or moment from the transcript) and fix (one concrete thing to practice). Skills: concepts (understands why, not memorized), growth (handled new requirements cleanly), talking (thought out loud while working), design (clear components and trade-offs), fit (connected his real experience to this team, including how clear and specific his opening "tell me about yourself" was).\nReply with only this JSON: {"scores":{"concepts":{"score":3,"evidence":"","fix":""},"growth":{...},"talking":{...},"design":{...},"fit":{...}},"verdict":"strong hire|hire|lean no hire|no hire","summary":"two sentences","practice":["up to 4 short next steps"]}`;
     try {
       const r = await sample(prompt, { cache: false });
       const card = parseCard(r.text);
@@ -374,11 +384,12 @@ function Round({ kind, lang, prob, company, sample, onExit, onDone }: { kind: 'c
             {coding && !cpp && <Button variant="ghost" onClick={runVisible} disabled={busy}><Play size={14} />Run tests</Button>}
             {phase !== 'fit' && phase !== 'grading' && (
               <Button onClick={doneStage} disabled={busy || (phase === 'work' && !!coding && !allPass)} title={coding && !allPass && phase === 'work' ? 'Pass the tests first' : undefined}>
-                {phase === 'work' ? (coding ? 'This part is done' : 'Done with this step') : stage + 1 < stages.length ? (coding ? 'Next part' : 'Next step') : 'Final question'}
+                {phase === 'intro' ? 'Start the problem' : phase === 'work' ? (coding ? 'This part is done' : 'Done with this step') : stage + 1 < stages.length ? (coding ? 'Next part' : 'Next step') : 'Final question'}
               </Button>
             )}
             <Button variant="subtle" onClick={() => finish()} disabled={busy || phase === 'grading'}><Square size={14} />End and score me</Button>
           </div>
+          {phase === 'intro' && <p className="text-xs text-zinc-500">Answer out loud in 60 to 90 seconds: who you are now, your best result with a number, one more strength, why this team. Then press Start the problem. Build your version on the Story bank page.</p>}
           {phase === 'concept' && <p className="text-xs text-zinc-500">Answer the interviewer's question out loud (or type it), press Ask interviewer for feedback, then move on.</p>}
           {phase === 'grading' && <p className="text-sm text-zinc-400">Writing your scorecard…</p>}
         </div>

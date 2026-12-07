@@ -7,6 +7,7 @@ import type { CompanyId, Mode, PatternId, Progress } from '../types';
 import { Bar, Button, Card, SectionTitle } from './ui';
 import { CoachPanel } from './AI';
 import DailyChecklist from './DailyChecklist';
+import TenWeeks from './TenWeeks';
 import CompanyTracker from './CompanyTracker';
 import WeakSpots from './WeakSpots';
 import { LESSONS } from '../data/lessons';
@@ -52,10 +53,11 @@ export default function Coach({ progress, open, solved, onLearn }: Props) {
       <section>
         <p className="text-zinc-500">{greeting()}{days > 0 ? `. You are on a ${days}-day streak.` : '.'}</p>
         <h1 className="mt-1 max-w-[24ch] text-[40px] font-bold leading-[1.05] tracking-[-0.025em] text-zinc-100">
-          One checklist a day. <span className="hl">Do it top to bottom.</span>
+          One checklist a day. <span className="hl">Do it in order.</span>
         </h1>
         <p className="mt-2 max-w-[62ch] text-zinc-400">Everything else in the sidebar is there when you want more. If you only do this list every day, you are preparing the right way.</p>
         <DailyChecklist progress={progress} solved={solved} open={open} onLearn={onLearn} />
+        <TenWeeks open={open} onLearn={onLearn} />
         <div className="mt-4"><WeakSpots progress={progress} open={open} onLearn={onLearn} /></div>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           {plan.map((p, i) => {
