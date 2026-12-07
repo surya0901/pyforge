@@ -53,7 +53,16 @@ const BLOCKS: { id: BlockId; name: string; when: string; why: string }[] = [
   { id: 'close', name: 'Wind down', when: 'About 9 PM, 15 minutes', why: 'Say one story out loud while the day is fresh, then write tomorrow\'s first step. Ending on a plan makes tomorrow easy to start.' },
 ];
 // The exact order of the day, top to bottom, across the six blocks.
-const ORDER = ['cards', 'lesson', 'neetcode', 'finder', 'apply', 'oa', 'mock', 'practical', 'bugs', 'lab', 'story', 'close'];
+const ORDER = ['cards', 'lesson', 'neetcode', 'finder', 'apply', 'oa', 'mock', 'practical', 'bugs', 'extra', 'lab', 'story', 'close'];
+/** One rotating extra a day, so every page in the sidebar gets used every week. Saturday has the Mock OA instead. */
+const EXTRA: Record<number, { title: string; detail: string; mode: Mode; label: string; mins: number; kind: 'syntax' | 'practical' | 'manual' }> = {
+  1: { title: 'Syntax recall: 10 drills', detail: 'Type the exact Python from memory. Pick this week\'s focus topic if it has drills.', mode: 'syntax', label: 'Open Syntax recall', mins: 15, kind: 'syntax' },
+  2: { title: 'System design: one step of a design problem', detail: 'Work one step (requirements, API, data model or scaling) out loud, then compare with the reference.', mode: 'design', label: 'Open System design', mins: 20, kind: 'manual' },
+  3: { title: 'Practical round: one part', detail: 'A class that grows part by part. This week\'s focus round if there is one, else the next round.', mode: 'practical', label: 'Open Practical rounds', mins: 20, kind: 'practical' },
+  4: { title: 'Syntax recall: 10 drills (classes, errors, requests)', detail: 'The object oriented and error handling drills under Data structures from scratch.', mode: 'syntax', label: 'Open Syntax recall', mins: 15, kind: 'syntax' },
+  5: { title: 'Companies: prep one target company', detail: 'Read its loop, its values and 3 of its questions. Say one behavioral answer for it out loud.', mode: 'companies', label: 'Open Companies', mins: 15, kind: 'manual' },
+  0: { title: 'Weekly review: Roadmap and Stats', detail: 'Check what you finished this week on the Roadmap and Stats pages, then write next week\'s one focus in tomorrow\'s step below.', mode: 'roadmap', label: 'Open Roadmap', mins: 15, kind: 'manual' },
+};
 const MIN_KEY = 'pyforge.minDays';
 const TOMORROW_KEY = 'pyforge.tomorrow';
 
@@ -135,6 +144,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
   const finderSessionToday = finderSessionsDone().some((t) => t >= start.getTime()) || finderCountToday(progress, start.getTime()) >= 10;
   const sessionNow = finderSessionNow();
   const cardsToday = seenToday((id) => id.startsWith('fc-'));
+  const syntaxToday = seenToday((id) => id.startsWith('syn-'));
   const bugsToday = seenToday((id) => id.startsWith(CPP_DAY ? 'cbug-' : 'bug-'));
   const pracToday = practicalPartsToday();
   const pracNext = nextRound();
@@ -202,6 +212,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       action: <button onClick={() => open('cards', { deck: deckPick.id })} className="link">Start {deckPick.short}</button>, progress: `${Math.min(cardsToday, 15)}/15` },
     { id: 'lab', block: 'build' as BlockId, days: [1, 2, 3, 4, 5, 6], mins: SAT ? 90 : 30, title: `${labNext.track === 'cpp' ? 'C++ project' : 'Build lab'}: ${labNext.title}`, detail: `${SAT ? 'Saturday long block. ' : '30 minutes of real progress counts. '}${labStat === 'built' ? 'Your repo passes the checks. Write the reflection to finish it.' : labStat === 'started' ? 'Keep going: push what you have, then hit Check now.' : `${labNext.why.split('. ')[0]}. Work on your laptop, push to swe-lab, then reflect.`}`, done: labTouchedToday() || state.manual.lab, auto: true,
       action: <button onClick={() => open('lab', { focus: labNext.id })} className="link">{labStat === 'new' ? 'Start task' : 'Continue'}</button> },
+    ...(EXTRA[DOW] ? [{ id: 'extra', block: 'reps' as BlockId, mins: EXTRA[DOW].mins, title: EXTRA[DOW].title, detail: `${EXTRA[DOW].detail} A different page each day, so you use every page in the sidebar every week.`, done: (EXTRA[DOW].kind === 'syntax' ? syntaxToday >= 10 : EXTRA[DOW].kind === 'practical' ? pracToday >= 1 : false) || !!state.manual.extra, auto: EXTRA[DOW].kind !== 'manual',
+      action: <button onClick={() => open(EXTRA[DOW].mode, EXTRA[DOW].kind === 'practical' ? { focus: pracNext.id } : {})} className="link">{EXTRA[DOW].label}</button>, progress: EXTRA[DOW].kind === 'syntax' ? `${Math.min(syntaxToday, 10)}/10` : undefined }] : []),
     { id: 'story', block: 'close' as BlockId, mins: 10, title: `Say one story out loud: ${story.theme.title}`, detail: `"${story.question}" Two minutes, mic on, no notes, then let it grade you against your real resume facts. A different story comes up each day so all of them stay fresh.`, done: storyReps >= 1 || state.manual.story, auto: true,
       action: <button onClick={() => open('stories')} className="link">Open story bank</button>, progress: `${Math.min(storyReps, 1)}/1` },
     { id: 'close', block: 'close' as BlockId, mins: 3, title: 'Close the day: write tomorrow\'s first step', detail: (

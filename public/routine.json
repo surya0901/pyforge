@@ -51,7 +51,7 @@
   "days": {
     "sunday": {
       "note": "Sunday is light on purpose: review, one story, a few applications, then rest.",
-      "total_minutes": 112,
+      "total_minutes": 127,
       "items": [
         {
           "block": "warm",
@@ -72,6 +72,13 @@
           "page": "Bug hunter"
         },
         {
+          "block": "reps",
+          "title": "Weekly review: check the Roadmap and Stats pages, then pick next week's one focus",
+          "minutes": 15,
+          "page": "Roadmap",
+          "extra": true
+        },
+        {
           "block": "close",
           "title": "Say one story out loud (Story bank picks it), 2 minutes, then grade it",
           "minutes": 10,
@@ -87,7 +94,7 @@
     },
     "monday": {
       "note": "Weekday plan.",
-      "total_minutes": 372,
+      "total_minutes": 387,
       "items": [
         {
           "block": "warm",
@@ -130,6 +137,13 @@
           "title": "Bug hunter: 3 programs",
           "minutes": 12,
           "page": "Bug hunter"
+        },
+        {
+          "block": "reps",
+          "title": "Syntax recall: 10 drills, typing the exact Python from memory",
+          "minutes": 15,
+          "page": "Syntax recall",
+          "extra": true
         },
         {
           "block": "build",
@@ -153,7 +167,7 @@
     },
     "tuesday": {
       "note": "Weekday plan. Drills are C and C++ today.",
-      "total_minutes": 372,
+      "total_minutes": 392,
       "items": [
         {
           "block": "warm",
@@ -196,6 +210,13 @@
           "title": "Bug hunter: 3 programs (C and C++ today)",
           "minutes": 12,
           "page": "Bug hunter"
+        },
+        {
+          "block": "reps",
+          "title": "System design: one step of a design problem, out loud, then compare",
+          "minutes": 20,
+          "page": "System design",
+          "extra": true
         },
         {
           "block": "build",
@@ -219,7 +240,7 @@
     },
     "wednesday": {
       "note": "Weekday plan.",
-      "total_minutes": 372,
+      "total_minutes": 392,
       "items": [
         {
           "block": "warm",
@@ -264,6 +285,13 @@
           "page": "Bug hunter"
         },
         {
+          "block": "reps",
+          "title": "Practical round: one part of the next round",
+          "minutes": 20,
+          "page": "Practical rounds",
+          "extra": true
+        },
+        {
           "block": "build",
           "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
           "minutes": 30,
@@ -285,7 +313,7 @@
     },
     "thursday": {
       "note": "Weekday plan. Drills are C and C++ today.",
-      "total_minutes": 372,
+      "total_minutes": 387,
       "items": [
         {
           "block": "warm",
@@ -330,6 +358,13 @@
           "page": "Bug hunter"
         },
         {
+          "block": "reps",
+          "title": "Syntax recall: 10 drills on classes, errors and requests",
+          "minutes": 15,
+          "page": "Syntax recall",
+          "extra": true
+        },
+        {
           "block": "build",
           "title": "Build lab: 30 focused minutes on the next task, or this week's focus",
           "minutes": 30,
@@ -351,7 +386,7 @@
     },
     "friday": {
       "note": "Weekday plan.",
-      "total_minutes": 372,
+      "total_minutes": 387,
       "items": [
         {
           "block": "warm",
@@ -394,6 +429,13 @@
           "title": "Bug hunter: 3 programs",
           "minutes": 12,
           "page": "Bug hunter"
+        },
+        {
+          "block": "reps",
+          "title": "Companies: prep one target company (loop, values, 3 questions, one answer out loud)",
+          "minutes": 15,
+          "page": "Companies",
+          "extra": true
         },
         {
           "block": "build",
@@ -540,5 +582,6 @@
         "Build lab: an agent"
       ]
     }
-  ]
+  ],
+  "extra_rotation": "One extra page a day so every sidebar page is used each week: Mon Syntax recall, Tue System design, Wed Practical rounds, Thu Syntax recall, Fri Companies, Sun Roadmap and Stats review. Saturday has the Mock OA instead."
 }
