@@ -437,7 +437,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Only roles that match your resume at ${MIN_FIT}% or more. Hiding ${lowFit} weaker matches and ${unscored} not scored yet (their descriptions are fetched every hour, so more appear as they're scored).`}{' '}
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Only roles that match your resume at ${MIN_FIT}% or more. Hiding ${lowFit + unscored} roles that scored lower or aren't scored yet. Descriptions are fetched every hour, so good matches keep appearing here.`}{' '}
         <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
       </p>
       {scoutNew.length > 0 && source !== 'scout' && (
