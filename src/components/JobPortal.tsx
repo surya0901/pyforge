@@ -1,4 +1,4 @@
-import { CheckCircle2, ExternalLink, Mail, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Copy, ExternalLink, Mail, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIMITS, PERSONAL, TRACKS } from '../data/strategy';
 import {
@@ -8,6 +8,7 @@ import {
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
 import { loadFeed, roleKey } from '../lib/feed';
+import { copyDescription, linkedInOf, loadLinkedIn, warmDescriptions, type OnLinkedIn } from '../lib/jobText';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
 
@@ -294,7 +295,31 @@ function rank(j: FeedJob, counts: Counts): { score: number; why: string } {
   return { score, why: bits.join(', ') };
 }
 
-function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string }) {
+/** Copies the role's full description; if the browser blocks the clipboard, shows it to copy by hand. */
+function CopyJd({ j }: { j: FeedJob }) {
+  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'missing'>('idle');
+  const [manual, setManual] = useState<string | null>(null);
+  const go = async () => {
+    setState('copying');
+    const r = await copyDescription(j);
+    if (typeof r === 'string') { setState(r); setTimeout(() => setState('idle'), 2000); } else { setManual(r.text); setState('idle'); }
+  };
+  return (
+    <>
+      <button onClick={go} title="Copy the full job description" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">
+        {state === 'copied' ? <><Check size={12} className="text-emerald-300" />Copied</> : state === 'missing' ? 'No JD yet' : state === 'copying' ? 'Copying…' : <><Copy size={12} />Copy JD</>}
+      </button>
+      {manual && (
+        <div className="basis-full">
+          <p className="mb-1 text-xs text-zinc-500">Copying is blocked in this window. Click the box, select all and copy. <button onClick={() => setManual(null)} className="text-violet-300 hover:underline">Close</button></p>
+          <textarea readOnly value={manual} onFocus={(e) => e.currentTarget.select()} className="h-40 w-full rounded-md border border-zinc-800 bg-zinc-950 p-2 text-xs text-zinc-300" />
+        </div>
+      )}
+    </>
+  );
+}
+
+function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, li }: { j: FeedJob; done: boolean; onApplied: () => void; onSkip: (r: SkipReason) => void; note?: string; anchor?: string; num?: number; why?: string; li?: OnLinkedIn }) {
   return (
     <li id={anchor} className="scroll-mt-4 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -305,6 +330,8 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: Fee
           {j.tier !== 'other' && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300">{j.tier === 'target' ? 'your list' : 'big company'}</span>}
           {j.programType === 'Rotational' && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300">rotational</span>}
           {j.agent && <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-px text-[11px] text-violet-300" title={j.note || 'Found by the Claude scout agent on the open web'}>{j.via ? `via ${j.via}` : 'agent find'}</span>}
+          {li === true && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-px text-[11px] text-sky-300" title="This role is also posted on LinkedIn">on LinkedIn</span>}
+          {li === false && <span className="ml-2 rounded bg-zinc-700/40 px-1.5 py-px text-[11px] text-zinc-300" title="Not found on LinkedIn when checked, so fewer people are likely to see it">not on LinkedIn</span>}
           {j.onLists === false && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-px text-[11px] text-amber-300" title="Found on the employer's own job board, not on the GitHub new grad lists most students use">not on GitHub lists</span>}
           {j.levelUnclear && <span className="ml-2 rounded bg-zinc-700/40 px-1.5 py-px text-[11px] text-zinc-300" title="The posting doesn't name a level or ask for 2+ years, so it's likely open to new grads. Skim the qualifications before applying.">level not listed</span>}
           {j.fit ? <span className={`ml-2 rounded px-1.5 py-px text-[11px] font-semibold ${j.fit.score >= MIN_FIT ? 'bg-emerald-500/15 text-emerald-300' : 'bg-zinc-700/40 text-zinc-400'}`} title={j.fit.missing?.length ? `Missing from your resume: ${j.fit.missing.join(', ')}` : 'Covers the skills the posting asks for'}>{j.fit.score}% match</span> : <span className="ml-2 text-[11px] text-zinc-500">not scored yet</span>}
@@ -313,6 +340,7 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why }: { j: Fee
           <span className="block text-xs text-zinc-500">{why ?? postedLabel(j)}</span>
         </div>
         <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-200 hover:border-zinc-500">Open<ExternalLink size={12} /></a>
+        <CopyJd j={j} />
         {done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-300"><CheckCircle2 size={14} />Applied</span> : (
           <>
             <button onClick={onApplied} className="rounded-md bg-violet-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-violet-700">Applied</button>
@@ -339,6 +367,9 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const [family, setFamily] = useState('all');
   const [q, setQ] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [linkedin, setLinkedin] = useState<'any' | 'yes' | 'no'>('any');
+  const [liMap, setLiMap] = useState<Map<string, boolean> | null>(null);
+  useEffect(() => { loadLinkedIn().then(setLiMap); const t = setTimeout(warmDescriptions, 1500); return () => clearTimeout(t); }, []);
   // Scout finds since the last time you opened Openings (the ones the scout emails you about).
   const [lastVisit] = useState(() => {
     let prev = '';
@@ -371,14 +402,17 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const scoutNew = usable.filter((j) => j.agent && (j.found ?? '') > lastVisit);
   const showScout = () => { setSource('scout'); setSort('new'); setWithin('any'); setWhere('any'); setCompany('any'); setFamily('all'); setQ(''); setKind(scoutNew.some((j) => (j.jobType ?? 'full_time') === 'full_time') ? 'full_time' : 'internship'); };
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
+  const liOf = (j: FeedJob) => linkedInOf(j, liMap);
   const filtered = usable
     .filter((j) => (j.jobType ?? 'full_time') === kind)
     .filter((j) => where === 'any' || j.isNJ)
     .filter((j) => company === 'any' || (company === 'big' ? j.tier !== 'other' : company === 'mine' ? appliedCos.has(normCompany(j.company)) : !appliedCos.has(normCompany(j.company))))
     .filter((j) => source === 'any' || (source === 'scout' ? j.agent : j.onLists === false))
+    .filter((j) => linkedin === 'any' || liOf(j) === (linkedin === 'yes'))
     .filter((j) => family === 'all' || (j.family ?? 'swe') === family)
     .filter((j) => { if (within === 'any') return true; const d = j.postedKnown ? daysSince(j.posted) : null; return d != null && d < Number(within); })
     .filter((j) => !q || `${j.company} ${j.title}`.toLowerCase().includes(q.toLowerCase()));
+  const kindRoles = usable.filter((j) => (j.jobType ?? 'full_time') === kind);
   // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
   const scored = new Map(filtered.map((j) => [j.id, rank(j, counts)]));
   if (sort === 'best') filtered.sort((a, b) => scored.get(b.id)!.score - scored.get(a.id)!.score);
@@ -395,7 +429,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   };
   const natural: string[] = [];
   for (const j of filtered) { const k = normCompany(j.company); if (!natural.includes(k)) natural.push(k); }
-  const sig = [kind, where, company, source, sort, family, q, within].join('|');
+  const sig = [kind, where, company, source, sort, family, q, within, linkedin].join('|');
   if (frozen.current?.sig !== sig) frozen.current = { sig, order: new Map(natural.map((k, i) => [k, i])) };
   const order = frozen.current.order;
   natural.forEach((k, i) => { if (!order.has(k)) order.set(k, natural.length + i); });
@@ -428,6 +462,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <Chips label="Location" value={where} set={setWhere} options={[['any', 'Anywhere'], ['nj', 'New Jersey']]} />
           <Chips label="Company" value={company} set={setCompany} options={[['any', 'Any'], ['big', 'Big companies'], ['new', 'New to me'], ['mine', 'Applied before']]} />
           <Chips label="Posted" value={within} set={setWithin} options={[['any', 'Any time'], ['1', 'Today'], ['3', 'Last 3 days'], ['7', 'This week']]} />
+          <Chips label="LinkedIn" value={linkedin} set={setLinkedin} options={[['any', 'All'], ['yes', `On LinkedIn ${kindRoles.filter((j) => liOf(j) === true).length}`], ['no', `Not on LinkedIn ${kindRoles.filter((j) => liOf(j) === false).length}`]]} />
           <Chips label="Competition" value={source} set={setSource} options={[['any', 'All'], ['hidden', 'Hidden gems'], ['scout', `Scout finds ${usable.filter((j) => j.agent).length}`]]} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -436,7 +471,8 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <span className="ml-2 text-xs text-zinc-500">Sort</span>
           <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
           <span className="ml-auto text-xs text-zinc-500">{filtered.length} roles</span>
-          {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
+          {linkedin !== 'any' && <span className="text-xs text-zinc-500">{kindRoles.filter((j) => liOf(j) === null).length} not checked yet</span>}
+          {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || linkedin !== 'any' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setLinkedin('any'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
@@ -454,7 +490,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <li key={`day-${r.day}`} className="sticky top-0 z-10 bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-zinc-300">{r.day}</li>
         ) : 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
-        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} />)}
+        ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} li={liOf(r)} />)}
         {!rows.length && <li className="px-4 py-3 text-sm text-zinc-400">Nothing matches these filters.</li>}
       </ul>
       <p className="mt-2 text-xs text-zinc-500">Hidden gems came straight from employer job boards and are not on the GitHub new grad lists most students use. Scout finds come from LinkedIn, Handshake and career pages. Roles outside your stack start in the Skip pile.</p>

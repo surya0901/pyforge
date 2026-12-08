@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # One-file copy of the app for the claude.ai artifact, kept at /pyforge/single.html.
+      - run: npx vite build -c vite.single.config.ts && cp dist-single/index.html dist/single.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
