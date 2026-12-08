@@ -14,37 +14,31 @@
     {
       "id": "warm",
       "name": "Warm up",
-      "time": "8:30 AM",
       "why": "Start with a small win. Recall practice first thing gets you moving and makes old material stick."
     },
     {
       "id": "deep",
       "name": "Deep work",
-      "time": "8:45 AM",
       "why": "Your sharpest hours go to the hardest thinking. Phone in another room."
     },
     {
       "id": "apply",
       "name": "Applications",
-      "time": "11:00 AM",
       "why": "This is what gets interviews, so it happens before you are tired."
     },
     {
       "id": "reps",
       "name": "Interview reps",
-      "time": "2:30 PM",
       "why": "Practice under pressure so real interviews feel normal."
     },
     {
       "id": "build",
       "name": "Build",
-      "time": "4:00 PM",
       "why": "Real projects become new stories and resume lines."
     },
     {
       "id": "close",
       "name": "Wind down",
-      "time": "9:00 PM",
       "why": "Say one story out loud, then write tomorrow's first step so tomorrow starts without deciding anything."
     }
   ],
@@ -90,7 +84,13 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "apply": 75,
+        "reps": 27,
+        "close": 13
+      }
     },
     "monday": {
       "note": "Weekday plan.",
@@ -163,7 +163,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 110,
+        "apply": 150,
+        "reps": 72,
+        "build": 30,
+        "close": 13
+      }
     },
     "tuesday": {
       "note": "Weekday plan. Drills are C and C++ today.",
@@ -236,7 +244,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 110,
+        "apply": 150,
+        "reps": 77,
+        "build": 30,
+        "close": 13
+      }
     },
     "wednesday": {
       "note": "Weekday plan.",
@@ -309,7 +325,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 110,
+        "apply": 150,
+        "reps": 77,
+        "build": 30,
+        "close": 13
+      }
     },
     "thursday": {
       "note": "Weekday plan. Drills are C and C++ today.",
@@ -382,7 +406,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 110,
+        "apply": 150,
+        "reps": 72,
+        "build": 30,
+        "close": 13
+      }
     },
     "friday": {
       "note": "Weekday plan.",
@@ -455,7 +487,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 110,
+        "apply": 150,
+        "reps": 72,
+        "build": 30,
+        "close": 13
+      }
     },
     "saturday": {
       "note": "Saturday: fewer applications, a full timed OA and a long build block.",
@@ -509,7 +549,15 @@
           "minutes": 3,
           "page": "Today"
         }
-      ]
+      ],
+      "block_minutes": {
+        "warm": 12,
+        "deep": 80,
+        "apply": 100,
+        "reps": 95,
+        "build": 90,
+        "close": 13
+      }
     }
   },
   "weeks": [
@@ -583,5 +631,6 @@
       ]
     }
   ],
-  "extra_rotation": "One extra page a day so every sidebar page is used each week: Mon Syntax recall, Tue System design, Wed Practical rounds, Thu Syntax recall, Fri Companies, Sun Roadmap and Stats review. Saturday has the Mock OA instead."
+  "extra_rotation": "One extra page a day so every sidebar page is used each week: Mon Syntax recall, Tue System design, Wed Practical rounds, Thu Syntax recall, Fri Companies, Sun Roadmap and Stats review. Saturday has the Mock OA instead.",
+  "timing": "No clock times. Each block shows roughly how long it takes (block_minutes per day). Do the blocks in order, whenever suits you."
 }

@@ -45,12 +45,12 @@ const PATTERN_IDS = new Set(PATTERN_DRILLS.map((p) => p.id));
  */
 type BlockId = 'warm' | 'deep' | 'apply' | 'reps' | 'build' | 'close';
 const BLOCKS: { id: BlockId; name: string; when: string; why: string }[] = [
-  { id: 'warm', name: 'Warm up', when: 'About 8:30 AM, before email or LinkedIn', why: 'Start with a small win. Recalling old cards gets you moving and is the strongest way to make material stick.' },
-  { id: 'deep', name: 'Deep work', when: 'About 8:45 AM, phone in another room', why: 'Your sharpest hours go to the hardest thinking: learn the pattern, use it right away on real problems, then check you can spot it cold.' },
-  { id: 'apply', name: 'Applications', when: 'About 11 AM, before lunch', why: 'This is what gets you interviews, so it happens before you are tired. Left for the evening, it is the first thing to slip.' },
-  { id: 'reps', name: 'Interview reps', when: 'About 2:30 PM', why: 'Practice under pressure: a live mock interview and reading code like a reviewer. Interviews feel normal when you do this daily.' },
-  { id: 'build', name: 'Build', when: 'About 4 PM', why: 'Real projects become new stories and resume lines. 30 focused minutes a day beats one long weekend.' },
-  { id: 'close', name: 'Wind down', when: 'About 9 PM, 15 minutes', why: 'Say one story out loud while the day is fresh, then write tomorrow\'s first step. Ending on a plan makes tomorrow easy to start.' },
+  { id: 'warm', name: 'Warm up', when: 'Before email or LinkedIn', why: 'Start with a small win. Recalling old cards gets you moving and is the strongest way to make material stick.' },
+  { id: 'deep', name: 'Deep work', when: 'Phone in another room', why: 'Your sharpest hours go to the hardest thinking: learn the pattern, use it right away on real problems, then check you can spot it cold.' },
+  { id: 'apply', name: 'Applications', when: 'Before you get tired', why: 'This is what gets you interviews, so it happens before you are tired. Left for the evening, it is the first thing to slip.' },
+  { id: 'reps', name: 'Interview reps', when: 'Out loud, like the real thing', why: 'Practice under pressure: a live mock interview and reading code like a reviewer. Interviews feel normal when you do this daily.' },
+  { id: 'build', name: 'Build', when: 'On your laptop', why: 'Real projects become new stories and resume lines. 30 focused minutes a day beats one long weekend.' },
+  { id: 'close', name: 'Wind down', when: 'End of the day', why: 'Say one story out loud while the day is fresh, then write tomorrow\'s first step. Ending on a plan makes tomorrow easy to start.' },
 ];
 // The exact order of the day, top to bottom, across the six blocks.
 const ORDER = ['cards', 'lesson', 'neetcode', 'finder', 'apply', 'oa', 'mock', 'practical', 'bugs', 'extra', 'lab', 'story', 'close'];
@@ -218,8 +218,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
       action: <button onClick={() => open('stories')} className="link">Open story bank</button>, progress: `${Math.min(storyReps, 1)}/1` },
     { id: 'close', block: 'close' as BlockId, mins: 3, title: 'Close the day: write tomorrow\'s first step', detail: (
         <span className="block">
-          <span className="block">One line: the first thing you'll do tomorrow and when. It stops today's work looping in your head, and tomorrow starts without deciding anything.</span>
-          <input value={tomorrow.text} onChange={(e) => saveTomorrow(e.target.value)} placeholder="e.g. 8:30, flashcards, then finish Two Sum II" className="mt-2 w-full max-w-md rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-violet-500" />
+          <span className="block">One line: the first thing you'll do tomorrow. It stops today's work looping in your head, and tomorrow starts without deciding anything.</span>
+          <input value={tomorrow.text} onChange={(e) => saveTomorrow(e.target.value)} placeholder="e.g. flashcards, then finish Two Sum II" className="mt-2 w-full max-w-md rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-violet-500" />
         </span>
       ), done: tomorrow.day === day && tomorrow.text.trim().length >= 8 || !!state.manual.close, auto: true },
     { id: 'apply', block: 'apply' as BlockId, mins: APP_GOAL * 5, title: `Submit ${APP_GOAL} applications`, detail: 'About 5 minutes each for most. Spend 10 to 15 on NJ, big company and your list roles: match 2 or 3 of the posting\'s keywords in your bullets, apply, then message one engineer or recruiter there.', done: appliedToday.length >= APP_GOAL || state.manual.apply, auto: true,
@@ -302,7 +302,7 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
         <h2 className="text-2xl font-bold tracking-tight text-zinc-100">Today's checklist</h2>
         <span className="tnum text-sm text-zinc-400"><Clock size={13} className="mr-1 inline" />{hrs(totalMins - doneMins)} left of about {hrs(totalMins)} · {doneCount}/{tasks.length} done</span>
       </div>
-      <p className="mt-1 text-sm text-zinc-400">Do it in this order, top to bottom. Times are a guide, the order is the point: easy win first, hardest thinking while you're fresh, applications before you're tired, a calm finish that sets up tomorrow. Most items tick themselves.</p>
+      <p className="mt-1 text-sm text-zinc-400">Do it in this order, top to bottom. Durations are rough, the order is the point: easy win first, hardest thinking while you're fresh, applications before you're tired, a calm finish that sets up tomorrow. Most items tick themselves.</p>
       <p className="mt-1 text-sm text-zinc-500">{SUN ? 'Sunday is light on purpose: review, one story, a few applications, then rest. Rest is part of the plan.' : SAT ? 'Saturday: fewer applications, a full timed OA and a long build block.' : `Weekday plan.${CPP_DAY ? ' Today\'s drills are C and C++.' : ''}`}</p>
       {lastNight && <p className="mt-3 rounded-md border border-violet-500/30 bg-violet-500/5 px-3 py-2 text-sm text-zinc-200">Last night you planned: <span className="font-medium">{lastNight}</span>. Start there.</p>}
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full bg-emerald-500 transition-[width]" style={{ width: `${(doneMins / totalMins) * 100}%` }} /></div>
@@ -323,8 +323,8 @@ export default function DailyChecklist({ progress, solved, open, onLearn }: Prop
             <section key={b.id}>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <h3 className={`font-semibold ${bDone ? 'text-emerald-300' : 'text-zinc-100'}`}>{bi + 1}. {b.name}</h3>
-                <span className="text-sm text-zinc-400">{b.when}</span>
-                <span className="tnum text-xs text-zinc-500">~{hrs(bMins)}</span>
+                <span className="tnum text-sm text-zinc-300">about {hrs(bMins)}</span>
+                <span className="text-xs text-zinc-500">· {b.when}</span>
               </div>
               <p className="text-xs text-zinc-500">{b.why}</p>
               <ol className="mt-2 space-y-2">
