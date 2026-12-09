@@ -394,7 +394,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const [, bump] = useState(0);
   const skips = skipPile();
   const paused = pausedCompanies();
-  const applied = useMemo(() => new Set(apps.map((a) => a.jobId).filter(Boolean)), [apps]);
+  const applied = useMemo(() => new Set(apps.flatMap((a) => [a.jobId, ...(a.jobIds ?? [])]).filter(Boolean)), [apps]);
   // Applying to one copy of a role covers its duplicates (other lists, other cities).
   const appliedKeys = useMemo(() => new Set(apps.map((a) => roleKey(a.company, a.title))), [apps]);
   const counts = useMemo(() => new Map(perCompany(apps).map((c) => [normCompany(c.company), c])), [apps]);

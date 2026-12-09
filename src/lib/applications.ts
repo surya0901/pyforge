@@ -29,6 +29,7 @@ export interface Application {
   source: AppSource;
   url?: string;
   jobId?: string; // tracker / feed job id
+  jobIds?: string[]; // other postings of the same role marked applied (another list or source)
   location?: string;
   isNJ?: boolean;
   events: AppEvent[];
@@ -93,9 +94,14 @@ export async function syncFromCloud() {
   }
 }
 
+/** True when this application covers the posting, by its main id or another posting's id. */
+export function hasJobId(a: Application, jobId: string): boolean {
+  return a.jobId === jobId || (a.jobIds ?? []).includes(jobId);
+}
+
 function findMatch(company: string, title: string, jobId?: string): Application | undefined {
   const apps = Object.values(data.apps);
-  if (jobId) { const m = apps.find((a) => a.jobId === jobId); if (m) return m; }
+  if (jobId) { const m = apps.find((a) => hasJobId(a, jobId)); if (m) return m; }
   const c = normCompany(company);
   const t = coreTitle(title);
   const same = apps.filter((a) => normCompany(a.company) === c);
@@ -122,7 +128,9 @@ export interface Upsert {
 /** Add an application or move an existing one forward. Never moves backwards (except to rejected). */
 export function upsert(u: Upsert, { save = true } = {}): Application {
   const at = u.at ?? new Date().toISOString();
-  const existing = findMatch(u.company, u.title ?? '', u.jobId);
+  let existing = findMatch(u.company, u.title ?? '', u.jobId);
+  // A new posting never folds into a closed application (rejected or offer) for a different posting.
+  if (existing && u.jobId && existing.jobId && !hasJobId(existing, u.jobId) && (existing.status === 'rejected' || existing.status === 'offer')) existing = undefined;
   const ev: AppEvent = { at, status: u.status, note: u.note, source: u.source, threadId: u.threadId };
   let app: Application;
   if (!existing) {
@@ -140,6 +148,8 @@ export function upsert(u: Upsert, { save = true } = {}): Application {
     if (u.status === 'applied' && at < app.appliedAt) app.appliedAt = at;
     if (!app.title || app.title === 'Role not named in email') app.title = u.title?.trim() || app.title;
     app.jobId ??= u.jobId; app.url ??= u.url; app.location ??= u.location;
+    // Same role from another list with its own id: remember that id too so the opening leaves the list.
+    if (u.jobId && !hasJobId(app, u.jobId)) { app.jobIds = [...(app.jobIds ?? []), u.jobId]; app.updatedAt = new Date().toISOString(); }
     if (app.jobType === 'unknown' && u.jobType) app.jobType = u.jobType;
     app.isNJ ||= u.isNJ;
     app.events.push(ev);
@@ -200,7 +210,7 @@ export function importFromTracker(feed: FeedLite[]) {
   for (const [jobId, o] of Object.entries(raw.overrides ?? {})) {
     const status = FROM_TRACKER[o?.status];
     if (!status) continue;
-    const existing = Object.values(data.apps).find((a) => a.jobId === jobId);
+    const existing = Object.values(data.apps).find((a) => hasJobId(a, jobId));
     if (existing && (existing.status === status || RANK[existing.status] > RANK[status])) continue;
     const job = byId.get(jobId);
     if (!existing && !job) continue;
