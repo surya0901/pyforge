@@ -7,7 +7,7 @@ import {
 } from '../lib/applications';
 import { getMcp, syncEmail, type SyncResult } from '../lib/emailSync';
 import { trackerMarkApplied } from '../lib/trackerSync';
-import { loadFeed, roleKey } from '../lib/feed';
+import { loadFeed, roleKey, RUBRIC_MIN, type RubricRole } from '../lib/feed';
 import { copyDescription, linkedInOf, loadLinkedIn, warmDescriptions, type OnLinkedIn } from '../lib/jobText';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
@@ -16,8 +16,8 @@ const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
 const AUTO_SYNC_MS = 2 * 3600000;
 
-const MIN_FIT = 80;
-interface FeedJob extends FeedLite { alsoIds?: string[]; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; levelUnclear?: boolean; fit?: { score: number; missing?: string[]; blockers?: string[] } | null }
+const MIN_FIT = RUBRIC_MIN;
+interface FeedJob extends FeedLite { alsoIds?: string[]; posted?: string; ageDays?: number; tier: 'target' | 'big' | 'other'; programType?: string; family?: string; found?: string | null; postedKnown?: boolean; onLists?: boolean | null; agent?: boolean; via?: string; note?: string; levelUnclear?: boolean; fit?: { score: number; missing?: string[]; blockers?: string[] } | null; rubric?: RubricRole }
 
 /** Re-render when the application store changes. */
 export function usePortal() {
@@ -395,10 +395,10 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     bump((x) => x + 1);
   };
   const open = feed.filter((j) => !skips[j.id] && !applied.has(j.id) && !appliedKeys.has(roleKey(j.company, j.title)) && !(j.alsoIds ?? []).some((x) => applied.has(x)) && !paused[j.company.toLowerCase()] && !mismatch(j.title) && !tooSenior(j.title));
-  // Only roles whose posting matches his profile at 80 or more, unless he asks to see the rest.
-  const usable = showAll ? open : open.filter((j) => (j.fit?.score ?? 0) >= MIN_FIT);
-  const lowFit = open.filter((j) => j.fit && j.fit.score < MIN_FIT).length;
-  const unscored = open.filter((j) => !j.fit).length;
+  // Roles at 85 or more by his rubric, plus every new grad software and rotational role, unless he asks to see the rest.
+  const usable = showAll ? open : open.filter((j) => (j.fit?.score ?? 0) >= MIN_FIT || !!j.rubric?.show);
+  const lowFit = open.filter((j) => j.fit && j.fit.score < MIN_FIT && !j.rubric?.show).length;
+  const unscored = open.filter((j) => !j.fit && !j.rubric?.show).length;
   const scoutNew = usable.filter((j) => j.agent && (j.found ?? '') > lastVisit);
   const showScout = () => { setSource('scout'); setSort('new'); setWithin('any'); setWhere('any'); setCompany('any'); setFamily('all'); setQ(''); setKind(scoutNew.some((j) => (j.jobType ?? 'full_time') === 'full_time') ? 'full_time' : 'internship'); };
   const appliedCos = new Set(apps.map((a) => normCompany(a.company)));
@@ -476,7 +476,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Only roles that match your resume at ${MIN_FIT}% or more. Hiding ${lowFit + unscored} roles that scored lower or aren't scored yet. Descriptions are fetched every hour, so good matches keep appearing here.`}{' '}
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus every new grad software and rotational role whatever its score (gray badge under ${MIN_FIT}). Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
         <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
       </p>
       {scoutNew.length > 0 && source !== 'scout' && (

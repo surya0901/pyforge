@@ -139,10 +139,45 @@ function collapse(jobs: any[]): any[] {
   return [...byKey.values()].map((j) => (j.locations?.length > 1 ? { ...j, location: `${j.locations[0]} +${j.locations.length - 1} more` } : j));
 }
 
+/** Surya's rubric results (rubric.json): every role scored with his rubric. Roles at 85 or more show, and so does
+ *  every new grad software or rotational role (show: true) whatever its score. Roles needing years of experience
+ *  or failing a hard requirement are left out. With no rubric.json, nothing is filtered here. */
+export interface RubricRole { fit: number | null; missing?: string[]; elig?: string; show?: boolean }
+export const RUBRIC_MIN = 85;
+export let rubricProgress: { checked: number; total: number; kept: number; shown?: number } | null = null;
+async function rubric(): Promise<Record<string, RubricRole> | null> {
+  try {
+    const r = await fetch('./rubric.json', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const d = await r.json();
+    rubricProgress = d?.progress ?? null;
+    return d?.roles ?? null;
+  } catch {
+    return null;
+  }
+}
+function applyRubric(p: FeedPayload | null, m: Record<string, RubricRole> | null): FeedPayload | null {
+  if (!p || !m) return p;
+  return {
+    ...p,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    jobs: p.jobs.flatMap((j: any) => {
+      const r = [j.id, ...(j.alsoIds ?? [])].map((k: string) => m[k]).filter(Boolean).sort((x, y) => (y.fit ?? -1) - (x.fit ?? -1))[0];
+      return r && ((r.fit ?? 0) >= RUBRIC_MIN || r.show) ? [{ ...j, fit: r.fit == null ? null : { score: r.fit, missing: r.missing ?? [] }, rubric: r }] : [];
+    }),
+  };
+}
+
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
+  cache ??= Promise.all([loadFeedRaw(), rubric()]).then(([p, m]) => applyRubric(p, m));
+  return cache;
+}
+
+let rawCache: Promise<FeedPayload | null> | null = null;
+function loadFeedRaw(): Promise<FeedPayload | null> {
   // matched.json: every open role that scores 80%+ against his resume, republished into this artifact every few hours.
-  cache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden(), fitScores(), fromUrl('./matched.json')]).then(([a, b, cOld, scout, deltas, hide, fits, matched]) => {
+  rawCache ??= Promise.all([fromUrl(FEED_URL), fromDb(), fromUrl('./apply-feed.json'), scoutFinds(), recentDeltas(), hidden(), fitScores(), fromUrl('./matched.json')]).then(([a, b, cOld, scout, deltas, hide, fits, matched]) => {
     const c = [cOld, matched].filter((x): x is FeedPayload => Boolean(x)).sort((x, y) => y.generatedAt.localeCompare(x.generatedAt))[0] ?? null;
     // Older copies have no scores: fill them in from the hourly score list.
     for (const p of [a, b, c, { jobs: deltas } as FeedPayload]) for (const j of p?.jobs ?? []) if (!j.fit && fits[j.id] != null) j.fit = { score: fits[j.id] };
@@ -160,5 +195,5 @@ export function loadFeed(): Promise<FeedPayload | null> {
     });
     return { generatedAt: best?.generatedAt ?? new Date().toISOString(), jobs: collapse([...extra, ...(best?.jobs ?? [])]) };
   });
-  return cache;
+  return rawCache;
 }
