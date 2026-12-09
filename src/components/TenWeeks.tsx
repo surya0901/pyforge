@@ -35,14 +35,14 @@ export default function TenWeeks({ open, onLearn }: Props) {
                   const lab = s.mode === 'lab' && s.focus ? LAB_BY_ID[s.focus] : undefined;
                   const st = lab ? taskStatus(lab, labS) : undefined;
                   const go = () => (s.mode === 'learn' ? onLearn(s.focus) : open(s.mode, { focus: s.focus, deck: s.deck, pattern: s.pattern }));
-                  return <button key={s.label} onClick={go} className={st === 'done' ? 'text-emerald-300' : 'link'}>{st === 'done' ? '✓ ' : ''}{s.label}</button>;
+                  return <button key={s.label} onClick={go} className={st === 'done' ? 'text-emerald-300' : s.optional ? 'text-zinc-400 hover:text-zinc-100' : 'link'}>{st === 'done' ? '✓ ' : ''}{s.label}{s.optional ? ' (optional)' : ''}</button>;
                 })}
               </div>
             </li>
           );
         })}
       </ol>
-      <p className="mt-3 text-xs text-zinc-500">Every week, whatever the focus: one story out loud a day on the Story bank page, and your daily applications.</p>
+      <p className="mt-3 text-xs text-zinc-500">Every week, whatever the focus: one story out loud a day on the Story bank page, and your daily applications. Optional steps are Follow-ups ladders: the deeper questions interviewers ask after your first answer. A good time is right after a mock interview.</p>
     </Card>
   );
 }

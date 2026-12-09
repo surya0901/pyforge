@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -10,6 +10,7 @@ import { ClaudeKeyCard } from './components/AI';
 import Coach from './components/Coach';
 import Companies from './components/Companies';
 import Stories from './components/Stories';
+import FollowUps from './components/FollowUps';
 import Dashboard from './components/Dashboard';
 import DesignStudio from './components/DesignStudio';
 import MockInterview from './components/MockInterview';
@@ -47,6 +48,7 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
   { name: 'Interview prep', items: [
     { id: 'mock', label: 'Mock interview', icon: Mic, key: 'i' },
     { id: 'stories', label: 'Story bank', icon: MessageSquareQuote, key: 'y' },
+    { id: 'followups', label: 'Follow-ups', icon: ChevronsDown, key: 'e' },
     { id: 'design', label: 'System design', icon: Network, key: 'd' },
     { id: 'cards', label: 'Flashcards', icon: Layers, key: 'f' },
     { id: 'companies', label: 'Companies', icon: Briefcase, key: 'c' },
@@ -206,6 +208,7 @@ export default function App() {
       case 'portal': return <JobPortal key={session} />;
       case 'dashboard': return <><PageTitle sub="Every attempt and every slip, across all modes, and every job application.">Stats</PageTitle><div className="mb-6"><ApplicationFunnel /></div><div className="mb-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]"><WeakSpots progress={progress} open={open} onLearn={learn} limit={12} /><ClaudeKeyCard /></div><Dashboard progress={progress} solved={solved} go={go} reset={() => setProgress(emptyProgress())} /></>;
       case 'stories': return <Stories />;
+      case 'followups': return <FollowUps key={`${focus}-${session}`} open={open} onLearn={learn} initial={focus} />;
       case 'companies': return <Companies key={company} progress={progress} solved={solved} initial={company} open={open} onLearn={learn} />;
       case 'design': return <DesignStudio key={company} progress={progress} company={company} onResult={onResult} />;
       case 'cards': return <Flashcards key={`${company}-${deck}-${session}`} progress={progress} company={company} initialDeck={deck} onResult={onResult} />;

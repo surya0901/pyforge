@@ -12,7 +12,7 @@ export interface WeekBlock {
   video: string;
   focus: string;
   /** Things to do this block, each opening a page here. */
-  steps: { label: string; mode: Mode; focus?: string; deck?: string; pattern?: PatternId }[];
+  steps: { label: string; mode: Mode; focus?: string; deck?: string; pattern?: PatternId; optional?: boolean }[];
   /** Interview reason this matters. */
   why: string;
 }
@@ -36,6 +36,7 @@ export const TEN_WEEKS: WeekBlock[] = [
       { label: 'Syntax recall drills', mode: 'syntax', pattern: 'arrays' },
       { label: 'Python flashcard deck', mode: 'cards', deck: 'python' },
       { label: 'Python reference', mode: 'reference' },
+      { label: 'Follow-ups: your project past the tech stack', mode: 'followups', focus: 'fu-project', optional: true },
     ],
     why: 'In a 45 minute round, every second spent remembering syntax is a second not spent on the problem.',
   },
@@ -47,6 +48,8 @@ export const TEN_WEEKS: WeekBlock[] = [
       { label: 'Lesson: sliding window', mode: 'learn', focus: 'sliding-window' },
       { label: 'NeetCode Arrays and Hashing', mode: 'path' },
       { label: 'Pattern finder', mode: 'pattern' },
+      { label: 'Follow-ups: top K, heaps and memory', mode: 'followups', focus: 'fu-dsa', optional: true },
+      { label: 'Follow-ups: HashMap past O(1)', mode: 'followups', focus: 'fu-hashmap', optional: true },
     ],
     why: 'Arrays and hashing is the most asked topic at Meta, Amazon and Google new grad loops.',
   },
@@ -58,6 +61,7 @@ export const TEN_WEEKS: WeekBlock[] = [
       { label: 'Practical round: parking lot', mode: 'practical', focus: 'parking-lot' },
       { label: 'Practical round: library system', mode: 'practical', focus: 'library' },
       { label: 'Practical round: file system', mode: 'practical', focus: 'file-system' },
+      { label: 'Follow-ups: atomic calls and compareAndSet', mode: 'followups', focus: 'fu-concurrency', optional: true },
     ],
     why: 'Amazon and Microsoft ask object oriented design rounds by name, and every practical round is a class that grows.',
   },
@@ -69,6 +73,8 @@ export const TEN_WEEKS: WeekBlock[] = [
       { label: 'Build lab: tests', mode: 'lab', focus: 'lab-tests' },
       { label: 'Build lab: a REST API', mode: 'lab', focus: 'lab-api' },
       { label: 'Build lab: a database', mode: 'lab', focus: 'lab-db' },
+      { label: 'Follow-ups: EXPLAIN and what an index costs', mode: 'followups', focus: 'fu-db', optional: true },
+      { label: 'Follow-ups: what breaks first at 10x', mode: 'followups', focus: 'fu-design', optional: true },
     ],
     why: 'Practical and AI enabled rounds now hand you a codebase that talks to an API. Error handling is graded.',
   },
@@ -80,6 +86,7 @@ export const TEN_WEEKS: WeekBlock[] = [
       { label: 'Build lab: RAG', mode: 'lab', focus: 'lab-rag' },
       { label: 'Build lab: evals', mode: 'lab', focus: 'lab-evals' },
       { label: 'Build lab: an agent', mode: 'lab', focus: 'lab-agent' },
+      { label: 'Follow-ups: your project past the tech stack', mode: 'followups', focus: 'fu-project', optional: true },
     ],
     why: 'This is where your GeoZane RAG work becomes a story you can go deep on, and what AI teams screen for.',
   },

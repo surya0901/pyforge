@@ -572,6 +572,9 @@
         "Syntax recall drills",
         "Python flashcard deck",
         "Python reference"
+      ],
+      "optional": [
+        "Follow-ups: your project past the tech stack"
       ]
     },
     {
@@ -586,6 +589,10 @@
         "Lesson: sliding window",
         "NeetCode Arrays and Hashing",
         "Pattern finder"
+      ],
+      "optional": [
+        "Follow-ups: top K, heaps and memory",
+        "Follow-ups: HashMap past O(1)"
       ]
     },
     {
@@ -600,6 +607,9 @@
         "Practical round: parking lot",
         "Practical round: library system",
         "Practical round: file system"
+      ],
+      "optional": [
+        "Follow-ups: atomic calls and compareAndSet"
       ]
     },
     {
@@ -614,6 +624,10 @@
         "Build lab: tests",
         "Build lab: a REST API",
         "Build lab: a database"
+      ],
+      "optional": [
+        "Follow-ups: EXPLAIN and what an index costs",
+        "Follow-ups: what breaks first at 10x"
       ]
     },
     {
@@ -628,9 +642,13 @@
         "Build lab: RAG",
         "Build lab: evals",
         "Build lab: an agent"
+      ],
+      "optional": [
+        "Follow-ups: your project past the tech stack"
       ]
     }
   ],
   "extra_rotation": "One extra page a day so every sidebar page is used each week: Mon Syntax recall, Tue System design, Wed Practical rounds, Thu Syntax recall, Fri Companies, Sun Roadmap and Stats review. Saturday has the Mock OA instead.",
-  "timing": "No clock times. Each block shows roughly how long it takes (block_minutes per day). Do the blocks in order, whenever suits you."
+  "timing": "No clock times. Each block shows roughly how long it takes (block_minutes per day). Do the blocks in order, whenever suits you.",
+  "follow_ups": "Optional: the Follow-ups page has six ladders of deeper interview follow-ups (top K, HashMap, compareAndSet, EXPLAIN and index cost, what breaks at 10x, your project), each with a free PDF. Each week block lists one or two under optional. Good right after a mock interview. They add no time to the daily checklist."
 }
