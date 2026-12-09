@@ -139,9 +139,9 @@ function collapse(jobs: any[]): any[] {
   return [...byKey.values()].map((j) => (j.locations?.length > 1 ? { ...j, location: `${j.locations[0]} +${j.locations.length - 1} more` } : j));
 }
 
-/** Surya's rubric results (rubric.json): every role scored with his rubric. Roles at 85 or more show, and so does
- *  every new grad software or rotational role (show: true) whatever its score. Roles needing years of experience
- *  or failing a hard requirement are left out. With no rubric.json, nothing is filtered here. */
+/** Surya's rubric results (rubric.json): every role scored with his rubric. Roles at 85 or more show, and new grad
+ *  tech roles (show: true) show at 80 or more, or with no score when the posting couldn't be read. Roles needing years
+ *  of experience or failing a hard requirement are left out. With no rubric.json, nothing is filtered here. */
 export interface RubricRole { fit: number | null; missing?: string[]; elig?: string; show?: boolean }
 export const RUBRIC_MIN = 85;
 export let rubricProgress: { checked: number; total: number; kept: number; shown?: number } | null = null;
@@ -156,6 +156,15 @@ async function rubric(): Promise<Record<string, RubricRole> | null> {
     return null;
   }
 }
+/** A full-time early career tech role the rescore hasn't reached yet: shown as not scored yet instead of hidden. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function newGradTech(j: any): boolean {
+  const t: string = j.title ?? '';
+  if ((j.jobType ?? 'full_time') !== 'full_time' || !/^(explicit_new_grad|entry_level|rotational_tdp)$/.test(j.eligibility ?? '')) return false;
+  const rot = j.programType === 'Rotational' || j.eligibility === 'rotational_tdp' || /rotation|development program|leadership program|graduate program|associate program|analyst program|early talent/i.test(t);
+  if (/senior|\bsr\b|staff|\blead\b|principal|manager|director|\b(ii|iii|iv|2|3)\b|architect|head of|postdoc|phd|research scientist|scientist - |faculty|professor/i.test(t) && !rot) return false;
+  return rot || (/software|\bswe\b|\bsde\b|developer|full[ -]?stack|back[ -]?end|front[ -]?end|engineer|forward[ -]deployed|\bfde\b|application|technology|technical|\bIT\b|data|machine learning|\bml\b|\bai\b|cloud|devops|\bsre\b|security|cyber|platform|systems|solutions|infrastructure|network|analyst/i.test(t) && !/vocational|nurse|teacher|sales|marketing|recruit|account executive|gtm/i.test(t));
+}
 function applyRubric(p: FeedPayload | null, m: Record<string, RubricRole> | null): FeedPayload | null {
   if (!p || !m) return p;
   return {
@@ -163,7 +172,8 @@ function applyRubric(p: FeedPayload | null, m: Record<string, RubricRole> | null
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     jobs: p.jobs.flatMap((j: any) => {
       const r = [j.id, ...(j.alsoIds ?? [])].map((k: string) => m[k]).filter(Boolean).sort((x, y) => (y.fit ?? -1) - (x.fit ?? -1))[0];
-      return r && ((r.fit ?? 0) >= RUBRIC_MIN || r.show) ? [{ ...j, fit: r.fit == null ? null : { score: r.fit, missing: r.missing ?? [] }, rubric: r }] : [];
+      if (r && ((r.fit ?? 0) >= RUBRIC_MIN || r.show)) return [{ ...j, fit: r.fit == null ? null : { score: r.fit, missing: r.missing ?? [] }, rubric: r }];
+      return !r && newGradTech(j) ? [{ ...j, fit: null, rubric: { fit: null, missing: [], elig: 'not scored yet', show: true } }] : [];
     }),
   };
 }

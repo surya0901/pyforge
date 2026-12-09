@@ -434,7 +434,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
   for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
-  const rows: (FeedJob | { more: string; company: string; n: number } | { day: string; dk: string; n: number; rk: boolean; top: number })[] = [];
+  const rows: (FeedJob | { more: string; company: string; n: number } | { day: string; dk: string; n: number; rk: boolean; top: number; un: number })[] = [];
   const toggle = (k: string) => {
     const open = !expanded[k];
     setExpanded({ ...expanded, [k]: open });
@@ -455,8 +455,10 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
     for (const j of filtered) { const k = dayKey(j); days.set(k, [...(days.get(k) ?? []), j]); }
     for (const [k, list] of days) {
       const rk = dayRank[k] ?? rankAll;
-      if (rk) list.sort((a, b) => scoreOf(b) - scoreOf(a) || effDate(b) - effDate(a));
-      rows.push({ day: dayLabel(k), dk: k, n: list.length, rk, top: Math.max(-1, ...list.map(scoreOf)) }, ...list);
+      // Scored roles first (newest first, or best score first when ranked), then not scored yet with big companies first.
+      const has = (j: FeedJob) => (scoreOf(j) >= 0 ? 1 : 0), big = (j: FeedJob) => (j.tier !== 'other' ? 1 : 0);
+      list.sort((a, b) => has(b) - has(a) || (!has(a) && !has(b) ? big(b) - big(a) : 0) || (rk ? scoreOf(b) - scoreOf(a) : 0) || effDate(b) - effDate(a));
+      rows.push({ day: dayLabel(k), dk: k, n: list.length, rk, top: Math.max(-1, ...list.map(scoreOf)), un: list.filter((j) => scoreOf(j) < 0).length }, ...list);
     }
   } else for (const k of groups) {
     const all = byCo.get(k)!;
@@ -497,7 +499,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus new grad and early career tech roles (software, forward deployed, app dev, data and AI, security, tech ops and rotational programs) that score 80 or more. Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus new grad and early career tech roles (software, forward deployed, app dev, data and AI, security, tech ops and rotational programs) that score 80 or more. New grad tech roles that haven't been scored yet also show, marked not scored yet, after the scored roles in each day with big companies first. Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
         <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
       </p>
       {scoutNew.length > 0 && source !== 'scout' && (
@@ -511,7 +513,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         {rows.map((r) => 'day' in r ? (
           <li key={`day-${r.dk}`} className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 bg-zinc-900 px-4 py-1.5 text-xs text-zinc-300">
             <span className="font-semibold text-zinc-200">{r.day}</span>
-            <span className="text-zinc-500">{r.n} {r.n === 1 ? 'role' : 'roles'}{r.top >= 0 ? ` · top score ${r.top}` : ''}</span>
+            <span className="text-zinc-500">{r.n} {r.n === 1 ? 'role' : 'roles'}{r.top >= 0 ? ` · top score ${r.top}` : ''}{r.un ? ` · ${r.un} not scored yet` : ''}</span>
             <button onClick={() => setDayRank({ ...dayRank, [r.dk]: !r.rk })} title={r.rk ? 'Back to newest posted first for this day' : "Put this day's highest rated roles on top"} className={`ml-auto rounded-md border px-2 py-0.5 text-[11px] ${r.rk ? 'border-violet-500/60 bg-violet-500/15 text-violet-200' : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'}`}>{r.rk ? 'Ranked by score' : 'Rank by score'}</button>
           </li>
         ) : 'more' in r ? (
