@@ -250,11 +250,23 @@ const hoursAgo = (j: FeedJob) => {
   const h = (Date.now() - Date.parse(p)) / 3600000;
   return Number.isFinite(h) && h >= 0 ? h : null;
 };
-const dayHeader = (j: FeedJob) => {
-  const d = j.postedKnown ? daysSince(j.posted) : null;
-  if (d == null) return 'Posted date not listed';
-  return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(j.posted!.length === 10 ? `${j.posted}T12:00` : j.posted!).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+/** The day a role belongs under: its posted date, or the date it was first found when the employer lists none. */
+const effDate = (j: FeedJob) => (j.postedKnown && Date.parse(j.posted ?? '')) || Date.parse(j.found ?? '') || 0;
+const dayKey = (j: FeedJob) => {
+  const t = effDate(j);
+  if (!t) return 'none';
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+const dayLabel = (k: string) => {
+  if (k === 'none') return 'Date not known';
+  const d = new Date(`${k}T12:00`), today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const n = Math.round((today.getTime() - d.getTime()) / 86400000);
+  return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+};
+/** Rubric score for ranking; roles with no score go after scored ones. */
+const scoreOf = (j: FeedJob) => (typeof j.fit?.score === 'number' ? j.fit.score : -1);
 const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000)) : null);
 const postedLabel = (j: FeedJob) => {
   const d = j.postedKnown ? daysSince(j.posted) : null;
@@ -352,14 +364,16 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, li }: { j:
   );
 }
 
-const dateOf = (j: FeedJob) => (j.postedKnown ? Date.parse(j.posted ?? '') || 0 : 0);
 
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
   const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
   const [where, setWhere] = useState<'any' | 'nj'>('any');
   const [company, setCompany] = useState<'any' | 'big' | 'mine' | 'new'>('any');
   const [source, setSource] = useState<'any' | 'hidden' | 'scout'>('any');
-  const [sort, setSort] = useState<'best' | 'new' | 'priority'>('best');
+  const [sort, setSort] = useState<'best' | 'new' | 'priority'>('new');
+  // Newest posted: each day can be ranked by score on its own, or every day at once.
+  const [dayRank, setDayRank] = useState<Record<string, boolean>>({});
+  const [rankAll, setRankAll] = useState(false);
   const [within, setWithin] = useState<'any' | '1' | '3' | '7'>('any');
   // Company order is kept fixed while you work through the list, so skipping or applying to one
   // role doesn't send that company's other roles somewhere else in the list.
@@ -416,11 +430,11 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   // Newest first by posting date (or the date we first saw it); the feed is already in NJ and big company order.
   const scored = new Map(filtered.map((j) => [j.id, rank(j, counts)]));
   if (sort === 'best') filtered.sort((a, b) => scored.get(b.id)!.score - scored.get(a.id)!.score);
-  if (sort === 'new') filtered.sort((a, b) => dateOf(b) - dateOf(a));
+  if (sort === 'new') filtered.sort((a, b) => effDate(b) - effDate(a));
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
   for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
-  const rows: (FeedJob | { more: string; company: string; n: number } | { day: string })[] = [];
+  const rows: (FeedJob | { more: string; company: string; n: number } | { day: string; dk: string; n: number; rk: boolean; top: number })[] = [];
   const toggle = (k: string) => {
     const open = !expanded[k];
     setExpanded({ ...expanded, [k]: open });
@@ -434,10 +448,16 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const order = frozen.current.order;
   natural.forEach((k, i) => { if (!order.has(k)) order.set(k, natural.length + i); });
   const groups = [...natural].sort((a, b) => order.get(a)! - order.get(b)!);
-  // Newest posted is one flat list in time order (no grouping by company), split by day.
+  // Newest posted is every role in time order (no grouping by company), under a heading for each day.
+  // A day can be ranked by score instead; roles with no score go last.
   if (sort === 'new') {
-    let last = '';
-    for (const j of filtered.slice(0, 300)) { const h = dayHeader(j); if (h !== last) { rows.push({ day: h }); last = h; } rows.push(j); }
+    const days = new Map<string, FeedJob[]>();
+    for (const j of filtered) { const k = dayKey(j); days.set(k, [...(days.get(k) ?? []), j]); }
+    for (const [k, list] of days) {
+      const rk = dayRank[k] ?? rankAll;
+      if (rk) list.sort((a, b) => scoreOf(b) - scoreOf(a) || effDate(b) - effDate(a));
+      rows.push({ day: dayLabel(k), dk: k, n: list.length, rk, top: Math.max(-1, ...list.map(scoreOf)) }, ...list);
+    }
   } else for (const k of groups) {
     const all = byCo.get(k)!;
     const j = all[0];
@@ -470,13 +490,14 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
           <span className="ml-2 text-xs text-zinc-500">Sort</span>
           <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
+          {sort === 'new' && <button onClick={() => { setRankAll(!rankAll); setDayRank({}); }} className={`rounded-md border px-2 py-1.5 text-xs ${rankAll ? 'border-violet-500/60 bg-violet-500/15 text-violet-200' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{rankAll ? 'Every day ranked by score' : 'Rank every day by score'}</button>}
           <span className="ml-auto text-xs text-zinc-500">{filtered.length} roles</span>
           {linkedin !== 'any' && <span className="text-xs text-zinc-500">{kindRoles.filter((j) => liOf(j) === null).length} not checked yet</span>}
           {(where !== 'any' || within !== 'any' || company !== 'any' || source !== 'any' || family !== 'all' || linkedin !== 'any' || q) && <button onClick={() => { setWhere('any'); setWithin('any'); setCompany('any'); setSource('any'); setFamily('all'); setLinkedin('any'); setQ(''); }} className="text-xs text-violet-300 hover:underline">Clear filters</button>}
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus every new grad software and rotational role whatever its score (gray badge under ${MIN_FIT}). Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus new grad and early career tech roles (software, forward deployed, app dev, data and AI, security, tech ops and rotational programs) that score 80 or more. Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
         <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
       </p>
       {scoutNew.length > 0 && source !== 'scout' && (
@@ -484,10 +505,15 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           {scoutNew.length} new scout finds since you last looked ({scoutNew.filter((j) => j.isNJ).length} in NJ). These are the roles from your scout emails. Show them
         </button>
       )}
+      {sort === 'new' && <p className="mb-2 text-xs text-zinc-500">Grouped by the day each role was posted, newest day first. Press Rank by score on a day to put its highest rated roles on top. Roles with no posted date sit under the day they were found.</p>}
       {sort === 'best' && <p className="mb-2 text-xs text-zinc-500">Apply from the top down. Fresh roles at big and NJ companies come first, and companies you applied to this month move down.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'day' in r ? (
-          <li key={`day-${r.day}`} className="sticky top-0 z-10 bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-zinc-300">{r.day}</li>
+          <li key={`day-${r.dk}`} className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 bg-zinc-900 px-4 py-1.5 text-xs text-zinc-300">
+            <span className="font-semibold text-zinc-200">{r.day}</span>
+            <span className="text-zinc-500">{r.n} {r.n === 1 ? 'role' : 'roles'}{r.top >= 0 ? ` · top score ${r.top}` : ''}</span>
+            <button onClick={() => setDayRank({ ...dayRank, [r.dk]: !r.rk })} title={r.rk ? 'Back to newest posted first for this day' : "Put this day's highest rated roles on top"} className={`ml-auto rounded-md border px-2 py-0.5 text-[11px] ${r.rk ? 'border-violet-500/60 bg-violet-500/15 text-violet-200' : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'}`}>{r.rk ? 'Ranked by score' : 'Rank by score'}</button>
+          </li>
         ) : 'more' in r ? (
           <li key={`more-${r.more}`} className={`px-4 py-1.5 ${expanded[r.more] ? 'sticky bottom-0 bg-zinc-950/95' : ''}`}><button className="text-xs text-violet-300 hover:underline" onClick={() => toggle(r.more)}>{expanded[r.more] ? `Show fewer at ${r.company}` : `+${r.n} more at ${r.company}`}</button></li>
         ) : <JobRow key={r.id} j={r} anchor={`co-${normCompany(r.company)}`} num={sort === 'best' ? ++n : undefined} why={sort === 'best' ? scored.get(r.id)!.why : undefined} done={applied.has(r.id)} onApplied={() => mark(r)} onSkip={(x) => skip(r, x)} note={sort === 'best' ? undefined : coNote(r)} li={liOf(r)} />)}
