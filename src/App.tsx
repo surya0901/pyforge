@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -6,6 +6,7 @@ import { CPP_BUGS } from './data/cppBugs';
 import Lab from './components/Lab';
 import JobPortal, { ApplicationFunnel } from './components/JobPortal';
 import WeakSpots from './components/WeakSpots';
+import ResumeOutcomes from './components/ResumeOutcomes';
 import { ClaudeKeyCard } from './components/AI';
 import Coach from './components/Coach';
 import Companies from './components/Companies';
@@ -33,7 +34,7 @@ import type { CompanyId, LessonState, Mode, PatternId, Progress } from './types'
 
 type NavItem = { id: Mode; label: string; icon: typeof Keyboard; key: string };
 const GROUPS: { name: string; items: NavItem[] }[] = [
-  { name: '', items: [{ id: 'coach', label: 'Today', icon: Compass, key: 't' }, { id: 'portal', label: 'Job portal', icon: Inbox, key: 'j' }, { id: 'roadmap', label: 'Roadmap', icon: GitBranch, key: 'o' }, { id: 'path', label: 'Study path', icon: MapIcon, key: 'n' }, { id: 'learn', label: 'Patterns', icon: GraduationCap, key: 'l' }] },
+  { name: '', items: [{ id: 'coach', label: 'Today', icon: Compass, key: 't' }, { id: 'portal', label: 'Job portal', icon: Inbox, key: 'j' }, { id: 'results', label: 'Resume results', icon: FileSearch, key: 'v' }, { id: 'roadmap', label: 'Roadmap', icon: GitBranch, key: 'o' }, { id: 'path', label: 'Study path', icon: MapIcon, key: 'n' }, { id: 'learn', label: 'Patterns', icon: GraduationCap, key: 'l' }] },
   { name: 'Coding drills', items: [
     { id: 'blueprint', label: 'Blueprint builder', icon: Blocks, key: 'u' },
     { id: 'syntax', label: 'Syntax recall', icon: Keyboard, key: 's' },
@@ -206,6 +207,7 @@ export default function App() {
       case 'roadmap': return <Roadmap progress={progress} solved={solved} unlockAll={unlockAll} setUnlockAll={setUnlockAll} open={open} onLearn={learn} />;
       case 'learn': return <Patterns key={`${lessonSel}-${session}`} progress={progress} solved={solved} initial={lessonSel} onLesson={onLesson} open={open} />;
       case 'portal': return <JobPortal key={session} />;
+      case 'results': return <ResumeOutcomes />;
       case 'dashboard': return <><PageTitle sub="Every attempt and every slip, across all modes, and every job application.">Stats</PageTitle><div className="mb-6"><ApplicationFunnel /></div><div className="mb-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]"><WeakSpots progress={progress} open={open} onLearn={learn} limit={12} /><ClaudeKeyCard /></div><Dashboard progress={progress} solved={solved} go={go} reset={() => setProgress(emptyProgress())} /></>;
       case 'stories': return <Stories />;
       case 'followups': return <FollowUps key={`${focus}-${session}`} open={open} onLearn={learn} initial={focus} />;
