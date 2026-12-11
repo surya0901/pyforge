@@ -142,7 +142,7 @@ function collapse(jobs: any[]): any[] {
 /** Surya's rubric results (rubric.json): every role scored with his rubric. Roles at 85 or more show, and new grad
  *  tech roles (show: true) show at 80 or more, or with no score when the posting couldn't be read. Roles needing years
  *  of experience or failing a hard requirement are left out. With no rubric.json, nothing is filtered here. */
-export interface RubricRole { fit: number | null; missing?: string[]; elig?: string; show?: boolean }
+export interface RubricRole { fit: number | null; score?: number; drop?: string; missing?: string[]; elig?: string; show?: boolean }
 export const RUBRIC_MIN = 85;
 export let rubricProgress: { checked: number; total: number; kept: number; shown?: number } | null = null;
 async function rubric(): Promise<Record<string, RubricRole> | null> {
