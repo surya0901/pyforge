@@ -155,20 +155,25 @@ export function pickMock(pack: PrepPack, s: PrepState, kind: 'oa' | 'final'): Pr
   const best = bestByProblem(s);
   const r = rng(`${pack.id}-${kind}-${Date.now()}`);
   const fresh = (p: PrepProblem) => best.get(p.n)?.result !== 'solo';
-  const pool = pack.problems.filter((p) => p.evidence !== 'practice');
+  const reported = pack.problems.filter((p) => p.evidence !== 'practice');
+  // Prefer problems from real reports, but fall back to the whole list so every mock gets its full set.
+  const from = (f: (p: PrepProblem) => boolean) => {
+    const a = reported.filter(f);
+    return a.length ? a : pack.problems.filter(f);
+  };
   const oaTopics: PrepTopic[] = ['hashing', 'window', 'binary-search', 'intervals', 'dp', 'graphs', 'heaps'];
   const pick = (xs: PrepProblem[], n: number, taken: PrepProblem[]) => {
     const ordered = [...shuffle(xs.filter(fresh), r), ...shuffle(xs.filter((p) => !fresh(p)), r)];
     return ordered.filter((p) => !taken.includes(p)).slice(0, n);
   };
   if (kind === 'oa') {
-    const m = pick(pool.filter((p) => p.diff === 'M' && oaTopics.includes(p.topic)), 1, []);
-    const h = pick(pool.filter((p) => p.diff === 'H' && oaTopics.includes(p.topic)), 1, m);
+    const m = pick(from((p) => p.diff === 'M' && oaTopics.includes(p.topic)), 1, []);
+    const h = pick(from((p) => p.diff === 'H' && oaTopics.includes(p.topic)), 1, m);
     return [...m, ...h];
   }
-  const d = pick(pool.filter((p) => p.topic === 'design'), 1, []);
-  const g = pick(pool.filter((p) => p.topic === 'graphs' || p.topic === 'heaps'), 1, d);
-  const x = pick(pool.filter((p) => p.topic !== 'design'), 1, [...d, ...g]);
+  const d = pick(from((p) => p.topic === 'design'), 1, []);
+  const g = pick(from((p) => p.topic === 'graphs' || p.topic === 'heaps'), 1, d);
+  const x = pick(from((p) => p.topic !== 'design'), 1, [...d, ...g]);
   return [...d, ...g, ...x];
 }
 
