@@ -366,7 +366,7 @@ function JobRow({ j, done, onApplied, onSkip, note, anchor, num, why, li }: { j:
 
 
 function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] }) {
-  const [kind, setKind] = useState<'full_time' | 'internship'>('full_time');
+  const [kind, setKind] = useState<'full_time' | 'internship' | 'programs'>('full_time');
   const [where, setWhere] = useState<'any' | 'nj'>('any');
   const [company, setCompany] = useState<'any' | 'big' | 'mine' | 'new'>('any');
   const [source, setSource] = useState<'any' | 'hidden' | 'scout'>('any');
@@ -471,13 +471,18 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   let n = 0;
   const sel = 'rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-200';
   const coNote = (j: FeedJob) => { const c = counts.get(normCompany(j.company)); return c && c.last30 >= 1 ? `you applied here ${c.last30}x this month` : undefined; };
+  const kindTabs = (<>
+    {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
+      <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
+    ))}
+    <button onClick={() => setKind('programs')} className={`rounded-md px-3 py-1.5 text-sm font-medium ${kind === 'programs' ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>Programs</button>
+  </>);
+  if (kind === 'programs') return (<div><div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-zinc-800 p-3">{kindTabs}</div><Programs /></div>);
   return (
     <div>
       <div className="mb-3 space-y-2 rounded-lg border border-zinc-800 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          {([['full_time', 'Full-time & rotational'], ['internship', 'Internships']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setKind(k)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${kind === k ? 'bg-violet-600 text-white' : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{l} <span className="tnum opacity-70">{usable.filter((j) => (j.jobType ?? 'full_time') === k).length}</span></button>
-          ))}
+          {kindTabs}
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className={`${sel} min-w-[12rem] flex-1`} />
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -568,6 +573,63 @@ function SkipPile({ feed }: { feed: FeedJob[] | null }) {
           </li>
         ))}</ul>}
       </Card>
+    </div>
+  );
+}
+
+interface Program { name: string; org?: string | null; category: 'startup' | 'hackathon' | 'company' | 'fellowship'; what?: string; who?: string; how?: string; deadline?: string | null; deadline_note?: string | null; event_date?: string | null; status?: string; url?: string; confirmed?: boolean; fits_2029?: boolean | null }
+const PROGRAM_CATS = [['all', 'All'], ['startup', 'Startups and YC'], ['hackathon', 'Hackathons'], ['company', 'Company programs'], ['fellowship', 'Fellowships']] as const;
+
+function Programs() {
+  const [list, setList] = useState<Program[] | null>(null);
+  const [at, setAt] = useState<string | null>(null);
+  const [cat, setCat] = useState<string>('all');
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    fetch('./programs.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const p = Array.isArray(d) ? d : d?.programs;
+      setList(Array.isArray(p) ? p : []);
+      if (d && !Array.isArray(d) && d.updated) setAt(String(d.updated));
+    }).catch(() => setList([]));
+  }, []);
+  if (!list) return <p className="text-sm text-zinc-500">Loading programs</p>;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dl = (p: Program) => (p.deadline ? new Date(`${p.deadline}T12:00`) : null);
+  const group = (p: Program) => { const d = dl(p); return d ? (d >= today ? 0 : 2) : 1; };
+  const rows = list
+    .filter((p) => (cat === 'all' || p.category === cat) && (all || p.fits_2029 !== false))
+    .sort((a, b) => group(a) - group(b) || (group(a) === 0 ? +dl(a)! - +dl(b)! : group(a) === 2 ? +dl(b)! - +dl(a)! : Number(b.status === 'open') - Number(a.status === 'open')));
+  const hidden = list.filter((p) => p.fits_2029 === false).length;
+  const days = (p: Program) => { const d = dl(p); return d ? Math.round((+d - +today) / 86400000) : null; };
+  const fmt = (s: string) => new Date(`${s}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const tone = (s?: string) => (s === 'open' ? 'text-emerald-300' : s === 'opening soon' ? 'text-sky-300' : s === 'closed' ? 'text-zinc-500' : 'text-amber-300');
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <Chips label="Type" value={cat} set={setCat} options={PROGRAM_CATS.map(([k, l]) => [k, `${l} ${list.filter((p) => (k === 'all' || p.category === k) && (all || p.fits_2029 !== false)).length}`] as [string, string])} />
+        <button onClick={() => setAll(!all)} className="text-xs text-violet-300 hover:underline">{all ? 'Hide ones not open to you' : `Show ${hidden} not open to you`}</button>
+        <span className="ml-auto text-xs text-zinc-500">{rows.length} programs</span>
+      </div>
+      <p className="mb-3 text-xs text-zinc-500">Nearest deadline first, then programs with no date posted yet, then ones whose deadline has passed. A date marked unconfirmed came from a page other than the program's own or an older cycle, so check the source before you plan around it.{at ? ` Updated ${new Date(at).toLocaleDateString()}.` : ''}</p>
+      <ul className="space-y-2">
+        {rows.map((p) => { const d = days(p); return (
+          <li key={p.name} className={`rounded-lg border border-zinc-800 p-3 ${group(p) === 2 ? 'opacity-70' : ''}`}>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-medium text-zinc-100">{p.name}</span>
+              {p.org && <span className="text-xs text-zinc-500">{p.org}</span>}
+              <span className={`text-xs ${tone(p.status)}`}>{p.status ?? 'unknown'}</span>
+              {p.fits_2029 === false && <span className="text-xs text-rose-300">not open to you</span>}
+              <span className="ml-auto text-sm">
+                {p.deadline ? <><span className="text-zinc-200">Due {fmt(p.deadline)}</span>{d !== null && d >= 0 && <span className={`ml-1 tnum text-xs ${d <= 14 ? 'text-amber-300' : 'text-zinc-500'}`}>{d === 0 ? 'today' : `in ${d} days`}</span>}{!p.confirmed && <span className="ml-1 text-xs text-amber-300">unconfirmed</span>}</> : <span className="text-xs text-zinc-500">No date posted yet</span>}
+              </span>
+            </div>
+            {p.what && <p className="mt-1 text-sm text-zinc-300">{p.what}</p>}
+            {p.who && <p className="mt-1 text-sm text-zinc-400"><span className="text-zinc-500">Who: </span>{p.who}</p>}
+            {p.how && <p className="mt-1 text-sm text-zinc-400"><span className="text-zinc-500">How to apply: </span>{p.how}</p>}
+            <p className="mt-1 text-xs text-zinc-500">{p.deadline_note}{p.event_date ? ` Event ${fmt(p.event_date)}.` : ''} {p.url && <a className="link" href={p.url} target="_blank" rel="noreferrer">Source <ExternalLink className="inline h-3 w-3" /></a>}</p>
+          </li>
+        ); })}
+      </ul>
     </div>
   );
 }
