@@ -246,7 +246,7 @@ function AddForm({ form, setForm, add }: { form: { company: string; title: strin
 // Hours since posting, only when the employer gave an exact time (date-only postings have no real time).
 const hoursAgo = (j: FeedJob) => {
   const p = j.posted ?? '';
-  if (!j.postedKnown || !/T\d\d:\d\d/.test(p) || /T(00|12):00(:00)?(\.0+)?Z?$/.test(p)) return null;
+  if (!j.postedKnown || (j as { dateOnly?: boolean }).dateOnly || !/T\d\d:\d\d/.test(p) || /T(00|12):00(:00)?(\.0+)?Z?$/.test(p)) return null;
   const h = (Date.now() - Date.parse(p)) / 3600000;
   return Number.isFinite(h) && h >= 0 ? h : null;
 };
@@ -499,7 +499,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
         </div>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus new grad and early career tech roles (software, forward deployed, app dev, data and AI, security, tech ops and rotational programs) that score 80 or more. New grad tech roles that haven't been scored yet also show, marked not scored yet, after the scored roles in each day with big companies first. Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
+        {showAll ? 'Showing every role, including weak matches and ones not scored yet.' : `Roles that score ${MIN_FIT} or more by your rubric, plus new grad and early career tech roles (software, forward deployed, app dev, data and AI, security, tech ops and rotational programs) that score 80 or more. New grad tech roles and tech internships that haven't been scored yet also show, marked not scored yet, after the scored roles in each day with big companies first. Hiding ${lowFit + unscored} other roles. Roles needing years of experience or failing a hard requirement stay hidden.`}{' '}
         <button onClick={() => setShowAll(!showAll)} className="text-violet-300 hover:underline">{showAll ? `Back to ${MIN_FIT}%+ only` : 'Show all'}</button>
       </p>
       {scoutNew.length > 0 && source !== 'scout' && (

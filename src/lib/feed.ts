@@ -165,6 +165,23 @@ function newGradTech(j: any): boolean {
   if (/senior|\bsr\b|staff|\blead\b|principal|manager|director|\b(ii|iii|iv|2|3)\b|architect|head of|postdoc|phd|research scientist|scientist - |faculty|professor/i.test(t) && !rot) return false;
   return rot || (/software|\bswe\b|\bsde\b|developer|full[ -]?stack|back[ -]?end|front[ -]?end|engineer|forward[ -]deployed|\bfde\b|application|technology|technical|\bIT\b|data|machine learning|\bml\b|\bai\b|cloud|devops|\bsre\b|security|cyber|platform|systems|solutions|infrastructure|network|analyst/i.test(t) && !/vocational|nurse|teacher|sales|marketing|recruit|account executive|gtm/i.test(t));
 }
+/** A tech internship the rescore hasn't reached yet: shown as not scored yet too, so new internships appear every day. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function techIntern(j: any): boolean {
+  const t: string = j.title ?? '';
+  if (j.jobType !== 'internship' || /senior|staff|principal|manager|director|phd|postdoc|mba\b/i.test(t)) return false;
+  return /software|\bswe\b|\bsde\b|developer|full[ -]?stack|back[ -]?end|front[ -]?end|engineer|forward[ -]deployed|application|technology|technical|\bIT\b|data|machine learning|\bml\b|\bai\b|cloud|devops|\bsre\b|security|cyber|platform|systems|infrastructure|network|quant/i.test(t)
+    && !/nurse|teacher|sales|marketing|recruit|account executive|gtm|mechanical|civil|chemical/i.test(t);
+}
+/** Date-only postings come as midnight UTC, which is the evening before in New York; pin them to noon local on that date
+ *  so a role posted Dec 13 sits under Dec 13, not Dec 12. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function fixDateOnly(j: any): any {
+  const m = typeof j.posted === 'string' && j.posted.match(/^(\d{4}-\d\d-\d\d)T00:00(:00)?(\.0+)?Z$/);
+  if (!m) return j;
+  const posted = new Date(`${m[1]}T12:00`).toISOString();
+  return { ...j, posted, dateOnly: true, ageDays: Math.max(0, Math.floor((Date.now() - Date.parse(posted)) / 86400000)) };
+}
 function applyRubric(p: FeedPayload | null, m: Record<string, RubricRole> | null): FeedPayload | null {
   if (!p || !m) return p;
   return {
@@ -173,14 +190,14 @@ function applyRubric(p: FeedPayload | null, m: Record<string, RubricRole> | null
     jobs: p.jobs.flatMap((j: any) => {
       const r = [j.id, ...(j.alsoIds ?? [])].map((k: string) => m[k]).filter(Boolean).sort((x, y) => (y.fit ?? -1) - (x.fit ?? -1))[0];
       if (r && ((r.fit ?? 0) >= RUBRIC_MIN || r.show)) return [{ ...j, fit: r.fit == null ? null : { score: r.fit, missing: r.missing ?? [] }, rubric: r }];
-      return !r && newGradTech(j) ? [{ ...j, fit: null, rubric: { fit: null, missing: [], elig: 'not scored yet', show: true } }] : [];
+      return !r && (newGradTech(j) || techIntern(j)) ? [{ ...j, fit: null, rubric: { fit: null, missing: [], elig: 'not scored yet', show: true } }] : [];
     }),
   };
 }
 
 let cache: Promise<FeedPayload | null> | null = null;
 export function loadFeed(): Promise<FeedPayload | null> {
-  cache ??= Promise.all([loadFeedRaw(), rubric()]).then(([p, m]) => applyRubric(p, m));
+  cache ??= Promise.all([loadFeedRaw(), rubric()]).then(([p, m]) => applyRubric(p ? { ...p, jobs: p.jobs.map(fixDateOnly) } : p, m));
   return cache;
 }
 
