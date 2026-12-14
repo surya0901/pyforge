@@ -5,7 +5,9 @@ import { META } from './meta';
 import { GOOGLE } from './google';
 import { OPENAI } from './openai';
 import { NVIDIA } from './nvidia';
+import { AMAZON } from './amazon';
+import { MICROSOFT } from './microsoft';
 import type { PrepPack } from './types';
 
 /** Citadel first: it is the live process. The rest follow the order of the Pyforge target list. */
-export const PACKS: PrepPack[] = [CITADEL, HRT, JANESTREET, META, GOOGLE, OPENAI, NVIDIA];
+export const PACKS: PrepPack[] = [CITADEL, HRT, JANESTREET, META, GOOGLE, OPENAI, NVIDIA, AMAZON, MICROSOFT];
