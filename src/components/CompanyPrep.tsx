@@ -2,11 +2,16 @@ import { CheckCircle2, Circle, ExternalLink, Pause, Play, PlayCircle, Timer, You
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVIDENCE_LABEL, TOPIC_NAME, type PrepPack, type PrepProblem, type PrepTopic, type QuizQ } from '../data/prep/types';
 import {
-  bestByProblem, blocksFor, dailyQuiz, dayKey, encouragement, fmtHours, lastWeek, loadState, phaseFor, pickMock,
+  bestByProblem, blocksFor, dailyQuiz, dayKey, encouragement, fmtHours, hoursSummary, lastWeek, loadState, phaseFor, pickMock,
   pullCloud, saveState, streakDays, studyMinutes, topicStats, weakTopics, weekBefore, weekFor, weeklyQuiz,
   type Attempt, type PrepState, type Result,
 } from '../lib/prepTracker';
 import { Bar, Button, Card, SectionTitle } from './ui';
+import { PACKS } from '../data/prep';
+
+/** Two columns that each scroll on their own on wide screens, so the plan stays put while you scroll the list. Stacked on phones. */
+const SPLIT = 'grid gap-8 lg:h-[calc(100vh-1.5rem)] lg:grid-rows-[minmax(0,1fr)]';
+const COL = 'space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-6 [scrollbar-gutter:stable]';
 
 type Tab = 'today' | 'quiz' | 'tracker' | 'problems' | 'process' | 'videos';
 const lc = (slug: string) => `https://leetcode.com/problems/${slug}/`;
@@ -44,6 +49,7 @@ export default function CompanyPrep({ pack }: { pack: PrepPack }) {
           <span>{week.name}</span>
           {streak > 0 && <span className="hl font-semibold text-zinc-100">{streak} day streak</span>}
         </div>
+        <HoursCard pack={pack} s={s} update={update} />
       </div>
 
       <div className="mb-6 flex flex-wrap gap-x-1 gap-y-2 border-b border-zinc-800 pb-px">
@@ -94,8 +100,8 @@ function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; 
   const solvedWeek = weekProbs.filter((p) => best.get(p.n)?.result === 'solo').length;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr]">
-      <div className="space-y-6">
+    <div className={SPLIT + ' lg:grid-cols-[1.25fr_1fr]'}>
+      <div className={COL}>
         <Card className="p-5">
           <SectionTitle aside={<span className="tnum text-sm text-zinc-400">{fmtHours(done)} of {fmtHours(study)}</span>}>Today, in order</SectionTitle>
           <p className="mb-3 text-sm text-zinc-500">{phase.note}</p>
@@ -128,7 +134,7 @@ function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; 
         </Card>
       </div>
 
-      <div className="space-y-6">
+      <div className={COL}>
         <Card className="p-5">
           <p className="text-sm text-zinc-500">{week.from} to {week.to}</p>
           <h3 className="text-xl font-semibold text-zinc-100">{week.name}</h3>
@@ -419,8 +425,8 @@ function ProblemsTab({ pack, s, onLog }: { pack: PrepPack; s: PrepState; onLog: 
 
 function ProcessTab({ pack }: { pack: PrepPack }) {
   return (
-    <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-      <div className="space-y-8">
+    <div className={SPLIT + ' lg:grid-cols-[1.3fr_1fr]'}>
+      <div className={COL + ' lg:space-y-8'}>
         <div>
           <SectionTitle>How the process runs</SectionTitle>
           <p className="mb-4 text-zinc-400">{pack.timeline}</p>
@@ -440,7 +446,7 @@ function ProcessTab({ pack }: { pack: PrepPack }) {
           <div className="space-y-4">{pack.topics.map((t) => <div key={t.title}><p className="font-medium text-zinc-200">{t.title}</p><ul className="mt-1 list-disc pl-5 text-sm text-zinc-400">{t.items.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
         </div>
       </div>
-      <div className="space-y-8">
+      <div className={COL + ' lg:space-y-8'}>
         <div>
           <SectionTitle>Behavioral, woven into every round</SectionTitle>
           {pack.values.length > 0 && <p className="mb-3 text-sm text-zinc-400">Core values: <span className="text-zinc-200">{pack.values.join(', ')}</span>. Have one story for each.</p>}
@@ -484,3 +490,52 @@ function VideosTab({ pack }: { pack: PrepPack }) {
 }
 
 export { TodayTab, QuizTab, TrackerTab, ProblemsTab, ProcessTab, VideosTab };
+
+function HoursCard({ pack, s, update }: { pack: PrepPack; s: PrepState; update: (f: (x: PrepState) => PrepState) => void }) {
+  const h = hoursSummary(pack, s);
+  const all = PACKS.length > 1 ? PACKS.reduce((a, p) => a + (p.id === pack.id ? h.done : hoursSummary(p, loadState(p.id)).done), 0) : h.done;
+  const [adding, setAdding] = useState(false);
+  const [mins, setMins] = useState(60);
+  const [note, setNote] = useState('');
+  const gap = h.doneBeforeToday - h.plannedSoFar;
+  const toH = (m: number) => Math.round(m / 6) / 10;
+  return (
+    <Card className="mt-5 p-5">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+        <div>
+          <p className="text-sm text-zinc-500">Total prep so far</p>
+          <p className="tnum text-[34px] font-bold leading-none text-zinc-100">{toH(h.done)} h</p>
+        </div>
+        <div>
+          <p className="text-sm text-zinc-500">Goal to be fully ready</p>
+          <p className="tnum text-[34px] font-bold leading-none text-zinc-400">{Math.round(h.goal / 60)} h</p>
+        </div>
+        <div>
+          <p className="text-sm text-zinc-500">Level</p>
+          <p className="text-xl font-semibold text-zinc-100">{h.level ? <span className="hl">{h.level.name}</span> : 'Just starting'}</p>
+        </div>
+        <div className="min-w-[200px] flex-1">
+          <div className="mb-1 flex justify-between text-sm"><span className="text-zinc-400">{Math.round((h.done / Math.max(1, h.goal)) * 100)}% of the plan</span><span className="tnum text-zinc-500">by {h.goalDay}</span></div>
+          <Bar value={h.done / Math.max(1, h.goal)} color="bg-emerald-500" />
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-zinc-400">
+        {h.next ? <>{toH(h.next.hours * 60 - h.done)} h more to reach <span className="font-medium text-zinc-200">{h.next.name}</span>. </> : 'You finished the whole plan. Champion. '}
+        {h.plannedSoFar > 0 && (gap >= 0 ? <>You are on pace{gap > 0 ? <>, {toH(gap)} h ahead of the plan</> : ''}.</> : <>The plan had {toH(h.plannedSoFar)} h before today, so {toH(-gap)} h to catch up.</>)}
+        {' '}Today: {fmtHours(h.today)}.{PACKS.length > 1 && <> All company prep together: {toH(all)} h.</>}
+      </p>
+      <p className="mt-1 text-xs text-zinc-500">Counts every block you tick on the Today tab, plus time you add here.{' '}
+        {!adding && <button onClick={() => setAdding(true)} className="text-violet-300 hover:underline">Add study time</button>}
+      </p>
+      {adding && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <input type="number" min={5} max={720} step={5} value={mins} onChange={(e) => setMins(Number(e.target.value) || 0)} className="tnum w-20 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100" />
+          <span className="text-zinc-400">minutes on</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="what you studied" className="min-w-0 flex-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100" />
+          <Button disabled={mins <= 0} onClick={() => { update((x) => ({ ...x, extra: [...(x.extra ?? []), { at: Date.now(), day: dayKey(), minutes: mins, note: note.trim() }] })); setAdding(false); setNote(''); }}>Add</Button>
+          <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+        </div>
+      )}
+    </Card>
+  );
+}

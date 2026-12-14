@@ -10,9 +10,10 @@ export type Result = 'solo' | 'hint' | 'miss';
 export interface Attempt { at: number; day: string; n?: number; title: string; topic: PrepTopic; diff: 'E' | 'M' | 'H'; minutes: number; result: Result; kind: 'practice' | 'oa' | 'final' }
 export interface QuizRun { at: number; day: string; kind: 'daily' | 'weekly'; total: number; correct: number; byTopic: Partial<Record<PrepTopic, [number, number]>>; wrong: string[] }
 export interface MockRun { at: number; day: string; kind: 'oa' | 'final'; problems: number[]; solved: number; minutes: number }
-export interface PrepState { attempts: Attempt[]; quizzes: QuizRun[]; mocks: MockRun[]; ticks: Record<string, string[]>; savedAt: number }
+export interface ExtraTime { at: number; day: string; minutes: number; note: string }
+export interface PrepState { attempts: Attempt[]; quizzes: QuizRun[]; mocks: MockRun[]; ticks: Record<string, string[]>; extra: ExtraTime[]; savedAt: number }
 
-export const emptyState = (): PrepState => ({ attempts: [], quizzes: [], mocks: [], ticks: {}, savedAt: 0 });
+export const emptyState = (): PrepState => ({ attempts: [], quizzes: [], mocks: [], ticks: {}, extra: [], savedAt: 0 });
 const key = (id: string) => `pyforge.prep.${id}`;
 const docPath = (id: string) => `pyforge/prep/${id}`;
 
@@ -181,4 +182,48 @@ export function encouragement(now: WindowStats, before: WindowStats, targets: Pr
   if (wins.length) return `This week ${wins.join(', ')}. That is real progress. Keep the same rhythm.`;
   if (now.medMin !== null && now.medMin <= targets.medium) return `Mediums are at ${now.medMin} minutes, inside the ${targets.medium} minute target. Push on hards next.`;
   return `You put in ${now.studyDays} study ${now.studyDays === 1 ? 'day' : 'days'} this week. Progress shows up after a couple of weeks of steady reps, so keep logging honestly.`;
+}
+
+/** Minutes of study blocks ticked on one day, plus any extra time logged that day. */
+export function doneMinutesOn(pack: PrepPack, s: PrepState, day: string) {
+  const bs = blocksFor(phaseFor(pack, day), day);
+  const ticked = (s.ticks[day] ?? []).reduce((a, k) => { const b = bs[Number(k)]; return b && !b.rest ? a + b.minutes : a; }, 0);
+  return ticked + (s.extra ?? []).filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0);
+}
+
+/** Planned study minutes from day a to day b, both included. */
+export function plannedMinutes(pack: PrepPack, from: string, to: string) {
+  let m = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) m += studyMinutes(blocksFor(phaseFor(pack, d), d));
+  return m;
+}
+
+/** Levels as a share of the whole plan, so they fit every company's plan size. */
+export const MILESTONES = [
+  { share: 0.03, name: 'Warmed up' },
+  { share: 0.1, name: 'Grinder' },
+  { share: 0.25, name: 'Sharp' },
+  { share: 0.45, name: 'Pro' },
+  { share: 0.7, name: 'Interview ready' },
+  { share: 1, name: 'Champion' },
+];
+
+export interface HoursSummary { doneBeforeToday: number; done: number; today: number; plannedSoFar: number; goal: number; goalDay: string; start: string; level: { hours: number; name: string } | null; next: { hours: number; name: string } | null }
+
+/** Total prep time so far against the whole plan. Goal is every planned study minute from the first phase to the last. */
+export function hoursSummary(pack: PrepPack, s: PrepState, day = dayKey()): HoursSummary {
+  const start = pack.phases[0].from, goalDay = pack.phases[pack.phases.length - 1].to;
+  const days = new Set([...Object.keys(s.ticks), ...(s.extra ?? []).map((e) => e.day)]);
+  let done = 0;
+  for (const d of days) done += doneMinutesOn(pack, s, d);
+  const goal = plannedMinutes(pack, start, goalDay);
+  // Through yesterday, so today never counts against you before it is over.
+  const y = addDays(day, -1);
+  const plannedSoFar = y < start ? 0 : plannedMinutes(pack, start, y < goalDay ? y : goalDay);
+  const doneBeforeToday = done - doneMinutesOn(pack, s, day);
+  const steps = MILESTONES.map((m) => ({ name: m.name, hours: Math.max(1, Math.round((goal / 60) * m.share)) }));
+  const h = done / 60;
+  const level = [...steps].reverse().find((m) => h >= m.hours) ?? null;
+  const next = steps.find((m) => h < m.hours) ?? null;
+  return { doneBeforeToday, done, today: doneMinutesOn(pack, s, day), plannedSoFar, goal, goalDay, start, level, next };
 }
