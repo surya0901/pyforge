@@ -1,3 +1,4 @@
+import CoreCS from './CoreCS';
 import { CheckCircle2, Circle, ExternalLink, Pause, Play, PlayCircle, Timer, Youtube } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EVIDENCE_LABEL, TOPIC_NAME, type PrepPack, type PrepProblem, type PrepTopic, type QuizQ } from '../data/prep/types';
@@ -23,12 +24,12 @@ const DIFF: Record<PrepProblem['diff'], string> = { E: 'Easy', M: 'Medium', H: '
 const DIFF_DOT: Record<PrepProblem['diff'], string> = { E: 'bg-emerald-500', M: 'bg-amber-600', H: 'bg-rose-500' };
 const RESULT: Record<Result, string> = { solo: 'Solved on my own', hint: 'Needed a hint', miss: 'Did not get it' };
 
-export default function CompanyPrep({ pack, go }: { pack: PrepPack; go?: Go }) {
+export default function CompanyPrep({ pack, go, navTo }: { pack: PrepPack; go?: Go; navTo?: (mode: string) => void }) {
   const [s, setS] = useState<PrepState>(() => loadState());
   useEffect(() => { pullCloud(s).then((n) => n && setS(n)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update: Update = (f) => setS((x) => { const n = { ...f(x), savedAt: Date.now() }; saveState(n); return n; });
   const open = go ?? (() => {});
-  return pack.id === 'core' ? <BasePage s={s} update={update} go={open} /> : <CompanyPage pack={pack} s={s} update={update} go={open} />;
+  return pack.id === 'core' ? <BasePage s={s} update={update} go={open} navTo={navTo} /> : <CompanyPage pack={pack} s={s} update={update} go={open} />;
 }
 
 /** Logging a problem and running a timed mock work the same on every page. */
@@ -59,9 +60,9 @@ function Tabs<T extends string>({ tabs, tab, setTab }: { tabs: [T, string][]; ta
 const setActive = (update: Update, id: string, active: boolean) => update((x) => ({ ...x, company: { ...x.company, [id]: { done: x.company[id]?.done ?? [], active } } }));
 const toH = (m: number) => Math.round(m / 6) / 10;
 
-function BasePage({ s, update, go }: { s: PrepState; update: Update; go: Go }) {
+function BasePage({ s, update, go, navTo }: { s: PrepState; update: Update; go: Go; navTo?: (mode: string) => void }) {
   const pack = CORE;
-  type T = 'today' | 'quiz' | 'tracker' | 'problems' | 'companies';
+  type T = 'today' | 'quiz' | 'tracker' | 'problems' | 'corecs' | 'companies';
   const [tab, setTab] = useState<T>('today');
   const pr = usePractice(pack, s, update, () => setTab('tracker'));
   const today = dayKey();
@@ -69,7 +70,7 @@ function BasePage({ s, update, go }: { s: PrepState; update: Update; go: Go }) {
   const streak = streakDays(s, today);
   const doneQuizToday = s.quizzes.some((q) => q.day === today && q.kind === 'daily' && (q.pack ?? 'core') === 'core');
   const calls = PACKS.filter((p) => isActive(s, p.id)).length;
-  const tabs: [T, string][] = [['today', 'Today'], ['quiz', doneQuizToday ? 'Quiz ✓' : 'Daily quiz'], ['tracker', 'Am I improving?'], ['problems', `Problems (${pack.problems.length})`], ['companies', `Your companies (${calls} called)`]];
+  const tabs: [T, string][] = [['today', 'Today'], ['quiz', doneQuizToday ? 'Quiz ✓' : 'Daily quiz'], ['tracker', 'Am I improving?'], ['problems', `Problems (${pack.problems.length})`], ['corecs', 'Core CS'], ['companies', `Your companies (${calls} called)`]];
   return (
     <div>
       <div className="mb-6">
@@ -90,6 +91,7 @@ function BasePage({ s, update, go }: { s: PrepState; update: Update; go: Go }) {
       {tab === 'quiz' && <QuizTab pack={pack} s={s} update={update} />}
       {tab === 'tracker' && <TrackerTab pack={pack} s={s} now={lastWeek(s, today)} before={weekBefore(s, today)} onLog={pr.setLogFor} onMock={pr.startMock} update={update} />}
       {tab === 'problems' && <ProblemsTab pack={pack} s={s} onLog={pr.setLogFor} />}
+      {tab === 'corecs' && <CoreCS embedded nav={navTo} />}
       {tab === 'companies' && <CompaniesTab s={s} update={update} go={go} />}
     </div>
   );
@@ -703,16 +705,16 @@ function HoursCard({ pack, s, update }: { pack: PrepPack; s: PrepState; update: 
         </div>
       </div>
       <p className="mt-3 text-sm text-zinc-300">
-        Shared base {toH(b.done)} of {Math.round(b.goal / 60)} h.
+        Shared base {toH(b.done)} of {Math.round(b.goal / 60)} h. Core CS {toH(h.cs.done)} of {Math.round(h.cs.goal / 60)} h.
         {h.extras.map((e) => <span key={e.pack.id}> {e.pack.name} extras {toH(e.done)} of {toH(e.goal)} h.</span>)}
         {core && ' Other companies add their extras only when they call you.'}
       </p>
       <p className="mt-1 text-sm text-zinc-400">
         {next ? <>{toH(next.hours * 60 - h.done)} h more to reach <span className="font-medium text-zinc-200">{next.name}</span>. </> : 'You finished the whole goal. Champion. '}
         {b.plannedSoFar > 0 && (gap >= 0 ? <>The base plan is on pace{gap > 0 ? <>, {toH(gap)} h ahead</> : ''}.</> : <>The base plan had {toH(b.plannedSoFar)} h before today, so {toH(-gap)} h to catch up.</>)}
-        {' '}Today: {fmtHours(b.today)}.
+        {' '}Today: {fmtHours(b.today + h.cs.today)}.
       </p>
-      <p className="mt-1 text-xs text-zinc-500">Counts the base blocks you tick, the company extras you finish and any time you add here. Each hour counts once, whichever page you are on.{' '}
+      <p className="mt-1 text-xs text-zinc-500">Counts the base blocks you tick, Core CS work, the company extras you finish and any time you add here. Each hour counts once, whichever page you are on.{' '}
         {!adding && <button onClick={() => setAdding(true)} className="text-violet-300 hover:underline">Add study time</button>}
       </p>
       {adding && (

@@ -84,7 +84,7 @@ export interface PatternExercise extends Base {
 }
 
 export type Exercise = SyntaxExercise | BugExercise | PatternExercise;
-export type Mode = 'portal' | 'results' | 'mock' | 'practical' | 'lab' | 'blueprint' | 'coach' | 'roadmap' | 'oa' | 'path' | 'learn' | 'dashboard' | 'syntax' | 'bug' | 'pattern' | 'cards' | 'design' | 'companies' | 'reference' | 'stories' | 'followups' | 'sql' | 'speed' | 'defense' | `prep-${string}`;
+export type Mode = 'portal' | 'results' | 'mock' | 'practical' | 'lab' | 'blueprint' | 'coach' | 'roadmap' | 'oa' | 'path' | 'learn' | 'dashboard' | 'syntax' | 'bug' | 'pattern' | 'cards' | 'design' | 'companies' | 'reference' | 'stories' | 'followups' | 'sql' | 'speed' | 'defense' | 'corecs' | `prep-${string}`;
 
 export interface CardState {
   reps: number;

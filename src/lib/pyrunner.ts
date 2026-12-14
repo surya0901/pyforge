@@ -86,6 +86,36 @@ def _sqlrows(cur):
         out.append([(int(v) if v.is_integer() else round(v, 2)) if isinstance(v, float) else v for v in r])
     return out
 
+def pyforge_checks(payload):
+    import io, contextlib, traceback
+    p = json.loads(payload)
+    out = {"results": []}
+    ns = {"__name__": "__main__"}
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            exec(compile(p["code"], "<your code>", "exec"), ns)
+    except Exception as e:
+        tb = traceback.extract_tb(e.__traceback__)
+        line = next((f.lineno for f in reversed(tb) if f.filename == "<your code>"), None)
+        out["error"] = f"{type(e).__name__}: {e}"
+        out["line"] = line
+        out["stdout"] = buf.getvalue()[-2000:]
+        return json.dumps(out)
+    for c in p["checks"]:
+        local = dict(ns)
+        b2 = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(b2):
+                exec(compile(c["code"], "<check>", "exec"), local)
+            out["results"].append({"ok": True})
+        except AssertionError as e:
+            out["results"].append({"ok": False, "error": str(e) or "Assertion failed"})
+        except Exception as e:
+            out["results"].append({"ok": False, "error": f"{type(e).__name__}: {e}"})
+    out["stdout"] = buf.getvalue()[-2000:]
+    return json.dumps(out)
+
 def pyforge_sql(payload):
     import sqlite3
     p = json.loads(payload)
@@ -138,6 +168,10 @@ self.onmessage = async (e) => {
     } else if (type === 'sql') {
       py.globals.set('__payload', payload);
       const out = py.runPython('pyforge_sql(__payload)');
+      self.postMessage({ id, ok: true, out });
+    } else if (type === 'checks') {
+      py.globals.set('__payload', payload);
+      const out = py.runPython('pyforge_checks(__payload)');
       self.postMessage({ id, ok: true, out });
     } else if (type === 'steps') {
       py.globals.set('__payload', payload);
@@ -199,6 +233,18 @@ export async function runSql(payload: { schema: string; data: string; query: str
   if (res === 'timeout') { RUN.kill(); RUN.warmUp().catch(() => {}); return { timeout: true }; }
   if (!res.ok) return { error: res.error };
   return JSON.parse(res.out!) as SqlResult;
+}
+
+export interface ChecksResult { results: { ok: boolean; error?: string }[]; error?: string; line?: number; stdout?: string; timeout?: boolean; loadError?: string }
+
+/** Runs your code once, then each check (a few asserts) against what it defined. */
+export async function runChecks(code: string, checks: { code: string }[], timeoutMs = 8000): Promise<ChecksResult> {
+  try { await RUN.warmUp(); } catch (e) { return { results: [], loadError: `Couldn't start Python here (${String((e as Error).message).slice(0, 120)}). Use the pyforge website: ${SITE}` }; }
+  const timer = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), timeoutMs));
+  const res = await Promise.race([RUN.call({ type: 'checks', payload: JSON.stringify({ code, checks }) }), timer]);
+  if (res === 'timeout') { RUN.kill(); RUN.warmUp().catch(() => {}); return { results: [], timeout: true }; }
+  if (!res.ok) return { results: [], error: res.error };
+  return JSON.parse(res.out!) as ChecksResult;
 }
 
 export interface StepLine { status: 'ok' | 'miss' | 'flow'; what?: string }

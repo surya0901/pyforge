@@ -6,6 +6,7 @@ import { TOPIC_NAME, type PrepPack, type PrepProblem, type PrepTopic } from '../
 import { CORE, extraProblems, extraQuiz } from '../data/prep/core';
 import { PACKS } from '../data/prep';
 import { baseHours, bestByProblem, isActive, type PrepState } from './prepTracker';
+import { csMinutes } from './corecs';
 
 export interface ExtraItem {
   id: string;
@@ -64,11 +65,13 @@ export function extrasMinutes(pack: PrepPack, s: PrepState) {
 /** Hours for a page. The base counts once. A company page adds that company's extras. The base page adds every company that called you. */
 export function pageHours(pack: PrepPack, s: PrepState) {
   const base = baseHours(CORE, s);
+  // Core CS is part of the base: it counts once, on every page.
+  const cs = csMinutes();
   if (pack.id !== 'core') {
     const ex = extrasMinutes(pack, s);
-    return { base, extras: [{ pack, ...ex }], goal: base.goal + ex.goal, done: base.done + ex.done };
+    return { base, cs, extras: [{ pack, ...ex }], goal: base.goal + cs.goal + ex.goal, done: base.done + cs.done + ex.done };
   }
   const extras = PACKS.map((p) => ({ pack: p, ...extrasMinutes(p, s) }));
   const active = extras.filter((e) => isActive(s, e.pack.id));
-  return { base, extras: active, goal: base.goal + active.reduce((a, e) => a + e.goal, 0), done: base.done + extras.reduce((a, e) => a + e.done, 0) };
+  return { base, cs, extras: active, goal: base.goal + cs.goal + active.reduce((a, e) => a + e.goal, 0), done: base.done + cs.done + extras.reduce((a, e) => a + e.done, 0) };
 }

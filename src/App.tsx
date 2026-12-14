@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Database, ShieldCheck, Timer, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight, Landmark } from 'lucide-react';
+import { BarChart3, BookOpen, Cpu, Database, ShieldCheck, Timer, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -29,6 +29,7 @@ import CompanyPrep from './components/CompanyPrep';
 import SqlPractice from './components/SqlPractice';
 import SpeedRound from './components/SpeedRound';
 import ResumeDefense from './components/ResumeDefense';
+import CoreCS from './components/CoreCS';
 import { PACKS } from './data/prep';
 import { CORE } from './data/prep/core';
 import { getDB, pullProgress, pushProgress, watchNeetcode, type NeetcodeStatus } from './lib/cloud';
@@ -58,6 +59,7 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
   ] },
   { name: 'Interview prep', items: [
     { id: 'mock', label: 'Mock interview', icon: Mic, key: 'i' },
+    { id: 'corecs', label: 'Core CS', icon: Cpu, key: 'h' },
     { id: 'defense', label: 'Resume defense', icon: ShieldCheck, key: 'w' },
     { id: 'stories', label: 'Story bank', icon: MessageSquareQuote, key: 'y' },
     { id: 'followups', label: 'Follow-ups', icon: ChevronsDown, key: 'e' },
@@ -211,7 +213,7 @@ export default function App() {
   const days = streak(progress.days);
 
   const body = () => {
-    if (mode.startsWith('prep-')) { const pk = mode === 'prep-core' ? CORE : PACKS.find((p) => `prep-${p.id}` === mode); if (pk) return <CompanyPrep key={pk.id} pack={pk} go={(id) => nav(`prep-${id}` as Mode)} />; }
+    if (mode.startsWith('prep-')) { const pk = mode === 'prep-core' ? CORE : PACKS.find((p) => `prep-${p.id}` === mode); if (pk) return <CompanyPrep key={pk.id} pack={pk} go={(id) => nav(`prep-${id}` as Mode)} navTo={(m) => nav(m as Mode)} />; }
     switch (mode) {
       case 'coach': return <Coach progress={progress} open={open} solved={solved} onLearn={learn} />;
       case 'path': return <StudyPath progress={progress} solved={solved} syncedAt={ncCloud?.updatedAt ?? ncSyncedAt} cloud={cloud && !!ncCloud} pace={pace} setPace={setPace} toggleLocal={toggleLocal} open={open} />;
@@ -219,6 +221,7 @@ export default function App() {
       case 'sql': return <SqlPractice />;
       case 'speed': return <SpeedRound />;
       case 'defense': return <ResumeDefense />;
+      case 'corecs': return <CoreCS nav={(m) => nav(m as Mode)} />;
       case 'blueprint': return <BlueprintBuilder key={session} initial={focus} />;
       case 'lab': return <Lab key={session} initial={focus} />;
       case 'roadmap': return <Roadmap progress={progress} solved={solved} unlockAll={unlockAll} setUnlockAll={setUnlockAll} open={open} onLearn={learn} />;

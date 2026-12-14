@@ -66,7 +66,7 @@ const PHASES: Phase[] = [
       b('Timed set two', 75, 'Two more from the list. Write your own tests before you run the code.'),
       b('Walk', 20, 'Outside if you can.', true),
       b('Review', 30, 'Redo one miss from this week without looking. Write one line on what tripped you up.'),
-      b('Design or fundamentals', 40, 'One design a data structure problem or a complexity drill. These come up at almost every company on your list.'),
+      b('Design or fundamentals', 40, 'One Core CS lesson and its interview questions out loud (OOP first), or one design a data structure problem. These come up at almost every company on your list.'),
       b('Story out loud', 20, 'One behavioral story out loud, about 2 minutes. The same story bank works for every company.'),
     ],
     saturday: [
