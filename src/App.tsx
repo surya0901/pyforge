@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight } from 'lucide-react';
+import { BarChart3, BookOpen, Database, ShieldCheck, Timer, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -26,6 +26,9 @@ import { ReferenceContent, ReferenceDrawer } from './components/Reference';
 import StudyPath from './components/StudyPath';
 import SyntaxDrill from './components/SyntaxDrill';
 import CompanyPrep from './components/CompanyPrep';
+import SqlPractice from './components/SqlPractice';
+import SpeedRound from './components/SpeedRound';
+import ResumeDefense from './components/ResumeDefense';
 import { PACKS } from './data/prep';
 import { getDB, pullProgress, pushProgress, watchNeetcode, type NeetcodeStatus } from './lib/cloud';
 import { Kbd, PageTitle } from './components/ui';
@@ -46,12 +49,15 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
     { id: 'pattern', label: 'Pattern finder', icon: Target, key: 'p' },
     { id: 'practical', label: 'Practical rounds', icon: Boxes, key: 'x' },
     { id: 'oa', label: 'Mock OA', icon: ClipboardCheck, key: 'a' },
+    { id: 'sql', label: 'SQL practice', icon: Database, key: 'q' },
+    { id: 'speed', label: 'Speed round', icon: Timer, key: 'm' },
   ] },
   { name: 'Engineering skills', items: [
     { id: 'lab', label: 'Build lab', icon: Wrench, key: 'k' },
   ] },
   { name: 'Interview prep', items: [
     { id: 'mock', label: 'Mock interview', icon: Mic, key: 'i' },
+    { id: 'defense', label: 'Resume defense', icon: ShieldCheck, key: 'w' },
     { id: 'stories', label: 'Story bank', icon: MessageSquareQuote, key: 'y' },
     { id: 'followups', label: 'Follow-ups', icon: ChevronsDown, key: 'e' },
     { id: 'design', label: 'System design', icon: Network, key: 'd' },
@@ -209,6 +215,9 @@ export default function App() {
       case 'coach': return <Coach progress={progress} open={open} solved={solved} onLearn={learn} />;
       case 'path': return <StudyPath progress={progress} solved={solved} syncedAt={ncCloud?.updatedAt ?? ncSyncedAt} cloud={cloud && !!ncCloud} pace={pace} setPace={setPace} toggleLocal={toggleLocal} open={open} />;
       case 'oa': return <MockOA />;
+      case 'sql': return <SqlPractice />;
+      case 'speed': return <SpeedRound />;
+      case 'defense': return <ResumeDefense />;
       case 'blueprint': return <BlueprintBuilder key={session} initial={focus} />;
       case 'lab': return <Lab key={session} initial={focus} />;
       case 'roadmap': return <Roadmap progress={progress} solved={solved} unlockAll={unlockAll} setUnlockAll={setUnlockAll} open={open} onLearn={learn} />;

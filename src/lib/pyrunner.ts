@@ -79,6 +79,41 @@ def pyforge_run(payload):
             res["stdout"] = printed[-500:]
         results.append(res)
     return json.dumps({"results": results})
+
+def _sqlrows(cur):
+    out = []
+    for r in cur.fetchall():
+        out.append([(int(v) if v.is_integer() else round(v, 2)) if isinstance(v, float) else v for v in r])
+    return out
+
+def pyforge_sql(payload):
+    import sqlite3
+    p = json.loads(payload)
+    def fresh():
+        db = sqlite3.connect(":memory:")
+        db.executescript(p["schema"] + "\n" + p["data"])
+        return db
+    res = {}
+    try:
+        cur = fresh().execute(p["query"])
+        res["cols"] = [d[0] for d in (cur.description or [])]
+        res["rows"] = _sqlrows(cur)
+    except Exception as e:
+        return json.dumps({"error": f"{type(e).__name__}: {e}"})
+    if p.get("ref"):
+        cur = fresh().execute(p["ref"])
+        ref = _sqlrows(cur)
+        res["refCols"] = [d[0] for d in (cur.description or [])]
+        res["refRows"] = ref
+        mine = res["rows"]
+        if p.get("ordered"):
+            res["ok"] = mine == ref
+        else:
+            key = lambda r: json.dumps(r)
+            res["ok"] = sorted(map(key, mine)) == sorted(map(key, ref))
+        res["sameSet"] = sorted(map(json.dumps, mine)) == sorted(map(json.dumps, ref))
+    res["rows"] = res["rows"][:60]
+    return json.dumps(res)
 `;
 
 const WORKER_SRC = `
@@ -99,6 +134,10 @@ self.onmessage = async (e) => {
     } else if (type === 'perf') {
       py.globals.set('__payload', payload);
       const out = py.runPython('pyforge_perf(__payload)');
+      self.postMessage({ id, ok: true, out });
+    } else if (type === 'sql') {
+      py.globals.set('__payload', payload);
+      const out = py.runPython('pyforge_sql(__payload)');
       self.postMessage({ id, ok: true, out });
     } else if (type === 'steps') {
       py.globals.set('__payload', payload);
@@ -148,6 +187,18 @@ export async function runTests(src: string, func: string, kind: string, tests: u
   if (res === 'timeout') { RUN.kill(); RUN.warmUp().catch(() => {}); return { results: [], timeout: true }; }
   if (!res.ok) return { results: [], compileError: res.error };
   return JSON.parse(res.out!) as RunResult;
+}
+
+export interface SqlResult { cols?: string[]; rows?: unknown[][]; refCols?: string[]; refRows?: unknown[][]; ok?: boolean; sameSet?: boolean; error?: string; timeout?: boolean; loadError?: string }
+
+/** Runs one SQL query on a fresh in-memory SQLite database, and the reference query too when given. */
+export async function runSql(payload: { schema: string; data: string; query: string; ref?: string; ordered?: boolean }, timeoutMs = 8000): Promise<SqlResult> {
+  try { await RUN.warmUp(); } catch (e) { return { loadError: `Couldn't start Python here (${String((e as Error).message).slice(0, 120)}). Use the pyforge website: ${SITE}` }; }
+  const timer = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), timeoutMs));
+  const res = await Promise.race([RUN.call({ type: 'sql', payload: JSON.stringify(payload) }), timer]);
+  if (res === 'timeout') { RUN.kill(); RUN.warmUp().catch(() => {}); return { timeout: true }; }
+  if (!res.ok) return { error: res.error };
+  return JSON.parse(res.out!) as SqlResult;
 }
 
 export interface StepLine { status: 'ok' | 'miss' | 'flow'; what?: string }
