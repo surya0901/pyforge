@@ -1,44 +1,95 @@
 /**
- * Progress for a company prep section: problems logged, quizzes taken, mocks run and the
- * day's ticks. Kept in localStorage, and on the claude.ai copy also in the account database
- * so it follows you across devices.
+ * Prep progress, shared by the base and every company page: problems logged, quizzes taken,
+ * mocks run, the day's ticks and each company's extras. One record, so a problem solved once
+ * counts everywhere and hours count once. Kept in localStorage, and on the claude.ai copy also
+ * in the account database so it follows you across devices.
  */
 import type { PrepPack, PrepProblem, PrepTopic, QuizQ, RoadWeek, Phase, Block } from '../data/prep/types';
+import { PACKS } from '../data/prep';
 import { getDB } from './cloud';
 
 export type Result = 'solo' | 'hint' | 'miss';
 export interface Attempt { at: number; day: string; n?: number; title: string; topic: PrepTopic; diff: 'E' | 'M' | 'H'; minutes: number; result: Result; kind: 'practice' | 'oa' | 'final' }
-export interface QuizRun { at: number; day: string; kind: 'daily' | 'weekly'; total: number; correct: number; byTopic: Partial<Record<PrepTopic, [number, number]>>; wrong: string[] }
-export interface MockRun { at: number; day: string; kind: 'oa' | 'final'; problems: number[]; solved: number; minutes: number }
+/** pack is the page a quiz was taken on: 'core' for the base, or a company id. */
+export interface QuizRun { at: number; day: string; kind: 'daily' | 'weekly'; total: number; correct: number; byTopic: Partial<Record<PrepTopic, [number, number]>>; wrong: string[]; pack?: string }
+export interface MockRun { at: number; day: string; kind: 'oa' | 'final'; problems: number[]; solved: number; minutes: number; company?: string }
 export interface ExtraTime { at: number; day: string; minutes: number; note: string }
-export interface PrepState { attempts: Attempt[]; quizzes: QuizRun[]; mocks: MockRun[]; ticks: Record<string, string[]>; extra: ExtraTime[]; savedAt: number }
+/** done: ids of company extras ticked by hand. active: they called you, so their extras join your goal. */
+export interface CompanyProgress { done: string[]; active?: boolean }
+export interface PrepState { attempts: Attempt[]; quizzes: QuizRun[]; mocks: MockRun[]; ticks: Record<string, string[]>; extra: ExtraTime[]; company: Record<string, CompanyProgress>; migrated: string[]; savedAt: number }
 
-export const emptyState = (): PrepState => ({ attempts: [], quizzes: [], mocks: [], ticks: {}, extra: [], savedAt: 0 });
+export const emptyState = (): PrepState => ({ attempts: [], quizzes: [], mocks: [], ticks: {}, extra: [], company: {}, migrated: [], savedAt: 0 });
+const SHARED = 'shared';
 const key = (id: string) => `pyforge.prep.${id}`;
 const docPath = (id: string) => `pyforge/prep/${id}`;
+const parse = (raw: string): PrepState => ({ ...emptyState(), ...JSON.parse(raw) });
 
-export function loadState(id: string): PrepState {
-  try {
-    const raw = localStorage.getItem(key(id));
-    if (!raw) return emptyState();
-    return { ...emptyState(), ...JSON.parse(raw) };
-  } catch { return emptyState(); }
+/** Citadel already called, so it starts switched on. */
+export const isActive = (s: PrepState, id: string) => s.company[id]?.active ?? id === 'citadel';
+
+/**
+ * Before the shared base, each company page kept its own record. Fold one in once: logs move
+ * over as they are, and blocks ticked on that page become study time so no hours are lost.
+ */
+function foldIn(s: PrepState, id: string, old: PrepState): PrepState {
+  if (s.migrated.includes(id)) return s;
+  const pack = PACKS.find((p) => p.id === id);
+  const uniq = <T extends { at: number }>(a: T[], b: T[]) => { const seen = new Set(a.map((x) => x.at)); return [...a, ...b.filter((x) => !seen.has(x.at))]; };
+  const tickTime: ExtraTime[] = [];
+  if (pack) Object.keys(old.ticks).forEach((day) => {
+    const m = doneMinutesOn(pack, { ...old, extra: [] }, day);
+    if (m > 0) tickTime.push({ at: new Date(`${day}T12:00`).getTime() + PACKS.indexOf(pack), day, minutes: m, note: `Ticked on the ${pack.name} page` });
+  });
+  return {
+    ...s,
+    attempts: uniq(s.attempts, old.attempts),
+    quizzes: uniq(s.quizzes, old.quizzes.map((q) => ({ ...q, pack: q.pack ?? id }))),
+    mocks: uniq(s.mocks, old.mocks.map((m) => ({ ...m, company: m.company ?? id }))),
+    extra: uniq(s.extra, [...(old.extra ?? []), ...tickTime]),
+    migrated: [...s.migrated, id],
+  };
 }
 
-export function saveState(id: string, s: PrepState) {
-  try { localStorage.setItem(key(id), JSON.stringify(s)); } catch { /* storage full or blocked */ }
-  pushCloud(id, s);
+export function loadState(): PrepState {
+  let s = emptyState();
+  try { const raw = localStorage.getItem(key(SHARED)); if (raw) s = parse(raw); } catch { /* fall through */ }
+  let changed = false;
+  for (const p of PACKS) {
+    if (s.migrated.includes(p.id)) continue;
+    try {
+      const raw = localStorage.getItem(key(p.id));
+      if (raw) { s = foldIn(s, p.id, parse(raw)); changed = true; }
+    } catch { /* skip a broken record */ }
+  }
+  if (changed) { s = { ...s, savedAt: Date.now() }; saveState(s); }
+  return s;
 }
 
-export async function pullCloud(id: string, local: PrepState): Promise<PrepState | null> {
+export function saveState(s: PrepState) {
+  try { localStorage.setItem(key(SHARED), JSON.stringify(s)); } catch { /* storage full or blocked */ }
+  pushCloud(SHARED, s);
+}
+
+/** The account copy if it is newer, with any old per company records from other devices folded in. */
+export async function pullCloud(local: PrepState): Promise<PrepState | null> {
   const db = await getDB();
   if (!db) return null;
   try {
-    const snap = await db.doc(docPath(id)).get();
-    if (!snap.exists) return null;
-    const d = snap.data() as { json?: string; savedAt?: number } | undefined;
-    if (!d?.json || (d.savedAt ?? 0) <= local.savedAt) return null;
-    return { ...emptyState(), ...JSON.parse(d.json), savedAt: d.savedAt };
+    let s = local, changed = false;
+    const snap = await db.doc(docPath(SHARED)).get();
+    if (snap.exists) {
+      const d = snap.data() as { json?: string; savedAt?: number } | undefined;
+      if (d?.json && (d.savedAt ?? 0) > local.savedAt) { s = { ...parse(d.json), savedAt: d.savedAt ?? 0 }; changed = true; }
+    }
+    for (const p of PACKS) {
+      if (s.migrated.includes(p.id)) continue;
+      const o = await db.doc(docPath(p.id)).get();
+      const d = o.exists ? (o.data() as { json?: string } | undefined) : undefined;
+      if (d?.json) { s = foldIn(s, p.id, parse(d.json)); changed = true; }
+    }
+    if (!changed) return null;
+    if (s !== local) { s = { ...s, savedAt: Math.max(Date.now(), s.savedAt) }; saveState(s); }
+    return s;
   } catch { return null; }
 }
 
@@ -213,22 +264,26 @@ export const MILESTONES = [
   { share: 1, name: 'Champion' },
 ];
 
-export interface HoursSummary { doneBeforeToday: number; done: number; today: number; plannedSoFar: number; goal: number; goalDay: string; start: string; level: { hours: number; name: string } | null; next: { hours: number; name: string } | null }
+export interface Level { hours: number; name: string }
+/** Where done minutes sit against a goal, as named levels. */
+export function levelFor(doneMin: number, goalMin: number): { level: Level | null; next: Level | null } {
+  const steps = MILESTONES.map((m) => ({ name: m.name, hours: Math.max(1, Math.round((goalMin / 60) * m.share)) }));
+  const h = doneMin / 60;
+  return { level: [...steps].reverse().find((m) => h >= m.hours) ?? null, next: steps.find((m) => h < m.hours) ?? null };
+}
 
-/** Total prep time so far against the whole plan. Goal is every planned study minute from the first phase to the last. */
-export function hoursSummary(pack: PrepPack, s: PrepState, day = dayKey()): HoursSummary {
-  const start = pack.phases[0].from, goalDay = pack.phases[pack.phases.length - 1].to;
+export interface BaseHours { doneBeforeToday: number; done: number; today: number; plannedSoFar: number; goal: number; goalDay: string; start: string }
+
+/** Base time so far against the whole base plan: ticked base blocks plus study time you added. */
+export function baseHours(core: PrepPack, s: PrepState, day = dayKey()): BaseHours {
+  const start = core.phases[0].from, goalDay = core.phases[core.phases.length - 1].to;
   const days = new Set([...Object.keys(s.ticks), ...(s.extra ?? []).map((e) => e.day)]);
   let done = 0;
-  for (const d of days) done += doneMinutesOn(pack, s, d);
-  const goal = plannedMinutes(pack, start, goalDay);
+  for (const d of days) done += doneMinutesOn(core, s, d);
+  const goal = plannedMinutes(core, start, goalDay);
   // Through yesterday, so today never counts against you before it is over.
   const y = addDays(day, -1);
-  const plannedSoFar = y < start ? 0 : plannedMinutes(pack, start, y < goalDay ? y : goalDay);
-  const doneBeforeToday = done - doneMinutesOn(pack, s, day);
-  const steps = MILESTONES.map((m) => ({ name: m.name, hours: Math.max(1, Math.round((goal / 60) * m.share)) }));
-  const h = done / 60;
-  const level = [...steps].reverse().find((m) => h >= m.hours) ?? null;
-  const next = steps.find((m) => h < m.hours) ?? null;
-  return { doneBeforeToday, done, today: doneMinutesOn(pack, s, day), plannedSoFar, goal, goalDay, start, level, next };
+  const plannedSoFar = y < start ? 0 : plannedMinutes(core, start, y < goalDay ? y : goalDay);
+  const today = doneMinutesOn(core, s, day);
+  return { doneBeforeToday: done - today, done, today, plannedSoFar, goal, goalDay, start };
 }

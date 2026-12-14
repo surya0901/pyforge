@@ -95,7 +95,7 @@ export interface Stage {
 }
 
 export interface PrepPack {
-  id: CompanyId;
+  id: CompanyId | 'core';
   name: string;
   role: string;
   updated: string;

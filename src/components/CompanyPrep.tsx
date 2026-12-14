@@ -1,42 +1,75 @@
 import { CheckCircle2, Circle, ExternalLink, Pause, Play, PlayCircle, Timer, Youtube } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EVIDENCE_LABEL, TOPIC_NAME, type PrepPack, type PrepProblem, type PrepTopic, type QuizQ } from '../data/prep/types';
 import {
-  bestByProblem, blocksFor, dailyQuiz, dayKey, encouragement, fmtHours, hoursSummary, lastWeek, loadState, phaseFor, pickMock,
+  bestByProblem, blocksFor, dailyQuiz, dayKey, encouragement, fmtHours, isActive, lastWeek, levelFor, loadState, phaseFor, pickMock,
   pullCloud, saveState, streakDays, studyMinutes, topicStats, weakTopics, weekBefore, weekFor, weeklyQuiz,
   type Attempt, type PrepState, type Result,
 } from '../lib/prepTracker';
+import { extrasFor, extrasMinutes, pageHours } from '../lib/prepExtras';
+import { ASKED_BY, CORE, CORE_SET, PACK_NAME, extraProblems, extraQuiz } from '../data/prep/core';
 import { Bar, Button, Card, SectionTitle } from './ui';
 import { PACKS } from '../data/prep';
+
+type Update = (f: (x: PrepState) => PrepState) => void;
+type Go = (id: string) => void;
 
 /** Two columns that each scroll on their own on wide screens, so the plan stays put while you scroll the list. Stacked on phones. */
 const SPLIT = 'grid gap-8 lg:h-[calc(100vh-1.5rem)] lg:grid-rows-[minmax(0,1fr)]';
 const COL = 'space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-6 [scrollbar-gutter:stable]';
 
-type Tab = 'today' | 'quiz' | 'tracker' | 'problems' | 'process' | 'videos';
 const lc = (slug: string) => `https://leetcode.com/problems/${slug}/`;
 const DIFF: Record<PrepProblem['diff'], string> = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const DIFF_DOT: Record<PrepProblem['diff'], string> = { E: 'bg-emerald-500', M: 'bg-amber-600', H: 'bg-rose-500' };
 const RESULT: Record<Result, string> = { solo: 'Solved on my own', hint: 'Needed a hint', miss: 'Did not get it' };
 
-export default function CompanyPrep({ pack }: { pack: PrepPack }) {
-  const [s, setS] = useState<PrepState>(() => loadState(pack.id));
-  const [tab, setTab] = useState<Tab>('today');
+export default function CompanyPrep({ pack, go }: { pack: PrepPack; go?: Go }) {
+  const [s, setS] = useState<PrepState>(() => loadState());
+  useEffect(() => { pullCloud(s).then((n) => n && setS(n)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const update: Update = (f) => setS((x) => { const n = { ...f(x), savedAt: Date.now() }; saveState(n); return n; });
+  const open = go ?? (() => {});
+  return pack.id === 'core' ? <BasePage s={s} update={update} go={open} /> : <CompanyPage pack={pack} s={s} update={update} go={open} />;
+}
+
+/** Logging a problem and running a timed mock work the same on every page. */
+function usePractice(pack: PrepPack, s: PrepState, update: Update, after: () => void) {
   const [logFor, setLogFor] = useState<PrepProblem | null>(null);
   const [mock, setMock] = useState<{ kind: 'oa' | 'final'; problems: PrepProblem[]; started: number } | null>(null);
-  useEffect(() => { pullCloud(pack.id, s).then((n) => n && setS(n)); }, [pack.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const update = (f: (x: PrepState) => PrepState) => setS((x) => { const n = { ...f(x), savedAt: Date.now() }; saveState(pack.id, n); return n; });
-
   const today = dayKey();
-  const phase = phaseFor(pack, today);
-  const week = weekFor(pack, today);
-  const blocks = blocksFor(phase, today);
-  const now = lastWeek(s, today), before = weekBefore(s, today);
+  const startMock = (k: 'oa' | 'final') => setMock({ kind: k, problems: pickMock(pack, s, k), started: Date.now() });
+  const overlays = (
+    <>
+      {mock && <MockRunner pack={pack} mock={mock} onClose={() => setMock(null)} onLog={(as) => { update((x) => ({ ...x, attempts: [...x.attempts, ...as], mocks: [...x.mocks, { at: Date.now(), day: today, kind: mock.kind, problems: mock.problems.map((p) => p.n), solved: as.filter((a) => a.result !== 'miss').length, minutes: Math.round((Date.now() - mock.started) / 60000), company: pack.id }] })); setMock(null); after(); }} />}
+      {logFor && <LogForm problem={logFor} onCancel={() => setLogFor(null)} onSave={(a) => { update((x) => ({ ...x, attempts: [...x.attempts, a] })); setLogFor(null); }} />}
+    </>
+  );
+  return { setLogFor, startMock, overlays };
+}
+
+function Tabs<T extends string>({ tabs, tab, setTab }: { tabs: [T, string][]; tab: T; setTab: (t: T) => void }) {
+  return (
+    <div className="mb-6 flex flex-wrap gap-x-1 gap-y-2 border-b border-zinc-800 pb-px">
+      {tabs.map(([k, l]) => (
+        <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-[15px] transition-colors ${tab === k ? 'border-violet-500 font-semibold text-zinc-100' : 'border-transparent text-zinc-500 hover:text-zinc-200'}`}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+const setActive = (update: Update, id: string, active: boolean) => update((x) => ({ ...x, company: { ...x.company, [id]: { done: x.company[id]?.done ?? [], active } } }));
+const toH = (m: number) => Math.round(m / 6) / 10;
+
+function BasePage({ s, update, go }: { s: PrepState; update: Update; go: Go }) {
+  const pack = CORE;
+  type T = 'today' | 'quiz' | 'tracker' | 'problems' | 'companies';
+  const [tab, setTab] = useState<T>('today');
+  const pr = usePractice(pack, s, update, () => setTab('tracker'));
+  const today = dayKey();
+  const phase = phaseFor(pack, today), week = weekFor(pack, today), blocks = blocksFor(phase, today);
   const streak = streakDays(s, today);
-  const doneQuizToday = s.quizzes.some((q) => q.day === today && q.kind === 'daily');
-
-  const tabs: [Tab, string][] = [['today', 'Today'], ['quiz', doneQuizToday ? 'Quiz ✓' : 'Daily quiz'], ['tracker', 'Am I improving?'], ['problems', `Problems (${pack.problems.length})`], ['process', 'The process'], ['videos', `Videos (${pack.videos.length})`]];
-
+  const doneQuizToday = s.quizzes.some((q) => q.day === today && q.kind === 'daily' && (q.pack ?? 'core') === 'core');
+  const calls = PACKS.filter((p) => isActive(s, p.id)).length;
+  const tabs: [T, string][] = [['today', 'Today'], ['quiz', doneQuizToday ? 'Quiz ✓' : 'Daily quiz'], ['tracker', 'Am I improving?'], ['problems', `Problems (${pack.problems.length})`], ['companies', `Your companies (${calls} called)`]];
   return (
     <div>
       <div className="mb-6">
@@ -51,33 +84,181 @@ export default function CompanyPrep({ pack }: { pack: PrepPack }) {
         </div>
         <HoursCard pack={pack} s={s} update={update} />
       </div>
-
-      <div className="mb-6 flex flex-wrap gap-x-1 gap-y-2 border-b border-zinc-800 pb-px">
-        {tabs.map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-[15px] transition-colors ${tab === k ? 'border-violet-500 font-semibold text-zinc-100' : 'border-transparent text-zinc-500 hover:text-zinc-200'}`}>{l}</button>
-        ))}
-      </div>
-
-      {mock && <MockRunner pack={pack} mock={mock} onClose={() => setMock(null)} onLog={(as) => { update((x) => ({ ...x, attempts: [...x.attempts, ...as], mocks: [...x.mocks, { at: Date.now(), day: today, kind: mock.kind, problems: mock.problems.map((p) => p.n), solved: as.filter((a) => a.result !== 'miss').length, minutes: Math.round((Date.now() - mock.started) / 60000) }] })); setMock(null); setTab('tracker'); }} />}
-      {logFor && <LogForm problem={logFor} onCancel={() => setLogFor(null)} onSave={(a) => { update((x) => ({ ...x, attempts: [...x.attempts, a] })); setLogFor(null); }} />}
-
-      {tab === 'today' && <TodayTab pack={pack} s={s} update={update} onLog={setLogFor} onMock={(k) => setMock({ kind: k, problems: pickMock(pack, s, k), started: Date.now() })} goQuiz={() => setTab('quiz')} />}
+      <Tabs tabs={tabs} tab={tab} setTab={setTab} />
+      {pr.overlays}
+      {tab === 'today' && <TodayTab pack={pack} s={s} update={update} onLog={pr.setLogFor} onMock={pr.startMock} goQuiz={() => setTab('quiz')} aside={<CallsCard s={s} go={go} />} />}
       {tab === 'quiz' && <QuizTab pack={pack} s={s} update={update} />}
-      {tab === 'tracker' && <TrackerTab pack={pack} s={s} now={now} before={before} onLog={setLogFor} onMock={(k) => setMock({ kind: k, problems: pickMock(pack, s, k), started: Date.now() })} update={update} />}
-      {tab === 'problems' && <ProblemsTab pack={pack} s={s} onLog={setLogFor} />}
+      {tab === 'tracker' && <TrackerTab pack={pack} s={s} now={lastWeek(s, today)} before={weekBefore(s, today)} onLog={pr.setLogFor} onMock={pr.startMock} update={update} />}
+      {tab === 'problems' && <ProblemsTab pack={pack} s={s} onLog={pr.setLogFor} />}
+      {tab === 'companies' && <CompaniesTab s={s} update={update} go={go} />}
+    </div>
+  );
+}
+
+function CompanyPage({ pack, s, update, go }: { pack: PrepPack; s: PrepState; update: Update; go: Go }) {
+  type T = 'extras' | 'quiz' | 'tracker' | 'problems' | 'process' | 'videos';
+  const [tab, setTab] = useState<T>('extras');
+  const pr = usePractice(pack, s, update, () => setTab('tracker'));
+  const today = dayKey();
+  const active = isActive(s, pack.id);
+  // The company quiz holds only what the base quiz does not: process, values and systems.
+  const quizPack = useMemo(() => ({ ...pack, quiz: extraQuiz(pack), roadmap: CORE.roadmap, phases: CORE.phases }), [pack]);
+  const doneQuizToday = s.quizzes.some((q) => q.day === today && q.pack === pack.id);
+  const tabs: [T, string][] = [['extras', `${pack.name} extras`], ['quiz', doneQuizToday ? 'Quiz ✓' : `${pack.name} quiz`], ['tracker', 'Am I improving?'], ['problems', `Problems (${pack.problems.length})`], ['process', 'The process'], ['videos', `Videos (${pack.videos.length})`]];
+  return (
+    <div>
+      <div className="mb-6">
+        <p className="text-sm text-zinc-500">Company prep</p>
+        <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.02em] text-zinc-100"><span className="hl">{pack.name}</span></h1>
+        <p className="mt-1 text-sm text-zinc-500">{pack.role}</p>
+        <p className="mt-3 max-w-[68ch] text-lg leading-relaxed text-zinc-300">{pack.intro}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {active
+            ? <><span className="rounded bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">Interview in motion</span><span className="text-zinc-400">Their extras are part of your goal now.</span><button onClick={() => setActive(update, pack.id, false)} className="text-zinc-500 hover:text-zinc-200 hover:underline">Not active anymore</button></>
+            : <><span className="text-zinc-400">They have not called yet, so focus on the <button onClick={() => go('core')} className="text-violet-300 hover:underline">shared base</button>.</span><Button variant="subtle" onClick={() => setActive(update, pack.id, true)}>They called me</Button></>}
+        </div>
+        <HoursCard pack={pack} s={s} update={update} />
+      </div>
+      <Tabs tabs={tabs} tab={tab} setTab={setTab} />
+      {pr.overlays}
+      {tab === 'extras' && <ExtrasTab pack={pack} s={s} update={update} onLog={pr.setLogFor} onMock={pr.startMock} go={go} goQuiz={() => setTab('quiz')} />}
+      {tab === 'quiz' && <QuizTab pack={quizPack} s={s} update={update} />}
+      {tab === 'tracker' && <TrackerTab pack={pack} s={s} now={lastWeek(s, today)} before={weekBefore(s, today)} onLog={pr.setLogFor} onMock={pr.startMock} update={update} />}
+      {tab === 'problems' && <ProblemsTab pack={pack} s={s} onLog={pr.setLogFor} />}
       {tab === 'process' && <ProcessTab pack={pack} />}
       {tab === 'videos' && <VideosTab pack={pack} />}
     </div>
   );
 }
 
-function ProblemRow({ p, best, onLog }: { p: PrepProblem; best?: Attempt; onLog: (p: PrepProblem) => void }) {
+/** Who else lists a base problem, or whether a company problem is already in your base. */
+function tagFor(pack: PrepPack, n: number) {
+  if (pack.id !== 'core') return CORE_SET.has(n) ? 'in your shared base' : `only ${pack.name} lists this`;
+  const names = (ASKED_BY.get(n) ?? []).map((id) => PACK_NAME[id]);
+  return `asked at ${names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`}`;
+}
+
+function CallsCard({ s, go }: { s: PrepState; go: Go }) {
+  const called = PACKS.filter((p) => isActive(s, p.id));
+  return (
+    <Card className="p-5">
+      <SectionTitle>Companies that called you</SectionTitle>
+      {called.length ? (
+        <ul className="space-y-3">
+          {called.map((p) => {
+            const ex = extrasMinutes(p, s);
+            const next = extrasFor(p, s).find((x) => x.share < 1);
+            return (
+              <li key={p.id}>
+                <div className="flex items-baseline justify-between"><button onClick={() => go(p.id)} className="font-medium text-violet-300 hover:underline">{p.name}</button><span className="tnum text-sm text-zinc-500">{toH(ex.done)} of {toH(ex.goal)} h of extras</span></div>
+                <Bar value={ex.goal ? ex.done / ex.goal : 0} color="bg-emerald-500" />
+                {next && <p className="mt-1 text-sm text-zinc-400">Next: {next.title}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="text-sm text-zinc-400">No interviews in motion.</p>}
+      <p className="mt-3 text-sm text-zinc-500">When another company calls, open its page and press They called me. Its extras join your goal then, not before.</p>
+    </Card>
+  );
+}
+
+function CompaniesTab({ s, update, go }: { s: PrepState; update: Update; go: Go }) {
+  const best = bestByProblem(s);
+  return (
+    <div className="max-w-4xl">
+      <p className="mb-5 text-zinc-400">Each company's list, and how much of it your base already covers. Base problems you solve count for every company here.</p>
+      <ul className="divide-y divide-zinc-800">
+        {PACKS.map((p) => {
+          const inBase = p.problems.filter((q) => CORE_SET.has(q.n));
+          const solved = inBase.filter((q) => best.get(q.n)?.result === 'solo').length;
+          const ex = extrasMinutes(p, s);
+          const on = isActive(s, p.id);
+          return (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+              <button onClick={() => go(p.id)} className="min-w-[150px] text-left font-semibold text-zinc-100 hover:underline">{p.name}</button>
+              <span className="text-sm text-zinc-400">Base covers {inBase.length} of their {p.problems.length} problems, you solved {solved}</span>
+              <span className="tnum text-sm text-zinc-500">Extras {toH(ex.done)} of {toH(ex.goal)} h</span>
+              <span className="ml-auto">{on
+                ? <button onClick={() => setActive(update, p.id, false)} className="rounded bg-emerald-500/15 px-2 py-0.5 text-sm font-semibold text-emerald-300">Called</button>
+                : <button onClick={() => setActive(update, p.id, true)} className="rounded-md border border-zinc-800 px-2 py-0.5 text-sm text-zinc-400 hover:border-zinc-600">They called me</button>}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ExtrasTab({ pack, s, update, onLog, onMock, go, goQuiz }: { pack: PrepPack; s: PrepState; update: Update; onLog: (p: PrepProblem) => void; onMock: (k: 'oa' | 'final') => void; go: Go; goQuiz: () => void }) {
+  const best = bestByProblem(s);
+  const items = extrasFor(pack, s);
+  const ex = extrasMinutes(pack, s);
+  const inBase = pack.problems.filter((p) => CORE_SET.has(p.n));
+  const solvedBase = inBase.filter((p) => best.get(p.n)?.result === 'solo').length;
+  const only = extraProblems(pack);
+  const tick = (id: string) => update((x) => { const c = x.company[pack.id] ?? { done: [] }; const done = c.done.includes(id) ? c.done.filter((k) => k !== id) : [...c.done, id]; return { ...x, company: { ...x.company, [pack.id]: { ...c, done } } }; });
+  return (
+    <div className={SPLIT + ' lg:grid-cols-[1.15fr_1fr]'}>
+      <div className={COL}>
+        <Card className="p-5">
+          <SectionTitle aside={<span className="tnum text-sm text-zinc-400">{solvedBase} of {inBase.length} solved</span>}>Your shared base covers most of this</SectionTitle>
+          <p className="mb-3 text-zinc-300">{inBase.length} of the {pack.problems.length} problems {pack.name} lists are in your shared base. Each one you solve there counts here already, so you never do it twice.</p>
+          <Bar value={inBase.length ? solvedBase / inBase.length : 0} color="bg-emerald-500" />
+          <div className="mt-4"><Button variant="subtle" onClick={() => go('core')}>Open today's base plan</Button></div>
+        </Card>
+        <Card className="p-5">
+          <SectionTitle aside={<span className="tnum text-sm text-zinc-400">{toH(ex.done)} of {toH(ex.goal)} h</span>}>Only for {pack.name}</SectionTitle>
+          <p className="mb-3 text-sm text-zinc-500">About {Math.round(ex.goal / 60)} hours in all. Best done in the two weeks before your {pack.name} interview, on top of the base.</p>
+          <Bar value={ex.goal ? ex.done / ex.goal : 0} />
+          <ol className="mt-4 space-y-1">
+            {items.map((it) => {
+              const on = it.share >= 1;
+              const body = (
+                <>
+                  {on ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-500" /> : <Circle size={18} className="mt-0.5 shrink-0 text-zinc-600" />}
+                  <span className="min-w-0 flex-1">
+                    <span className={`font-medium ${on ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{it.title}</span>
+                    <span className="tnum ml-2 text-sm text-zinc-500">{fmtHours(it.minutes)}</span>
+                    <span className="block text-sm text-zinc-400">{it.what}{it.auto && !on && ' This ticks itself when you are done.'}</span>
+                    {it.auto && it.share > 0 && it.share < 1 && <span className="mt-1 block max-w-[240px]"><Bar value={it.share} color="bg-emerald-500" /></span>}
+                  </span>
+                </>
+              );
+              return (
+                <li key={it.id}>
+                  {it.auto
+                    ? <div className="flex w-full items-start gap-3 rounded-md px-2 py-2">{body}</div>
+                    : <button onClick={() => tick(it.id)} className="flex w-full items-start gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-zinc-800/40">{body}</button>}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={goQuiz}>Take the {pack.name} quiz</Button>
+            <Button variant="subtle" onClick={() => onMock('oa')}><Timer size={15} />Mock OA</Button>
+            <Button variant="subtle" onClick={() => onMock('final')}><PlayCircle size={15} />Mock final round</Button>
+          </div>
+        </Card>
+      </div>
+      <div className={COL}>
+        <Card className="p-5">
+          <SectionTitle aside={<span className="tnum text-sm text-zinc-400">{only.filter((p) => best.get(p.n)?.result === 'solo').length} of {only.length} solved</span>}>Problems only {pack.name} lists</SectionTitle>
+          {only.length ? <ul className="divide-y divide-zinc-800">{only.map((p) => <ProblemRow key={p.n} p={p} best={best.get(p.n)} onLog={onLog} />)}</ul>
+            : <p className="text-sm text-zinc-400">Every problem on their list is in your base already.</p>}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function ProblemRow({ p, best, onLog, tag }: { p: PrepProblem; best?: Attempt; onLog: (p: PrepProblem) => void; tag?: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
       {best?.result === 'solo' ? <CheckCircle2 size={16} className="text-emerald-500" /> : best ? <Circle size={16} className="text-amber-500" /> : <Circle size={16} className="text-zinc-600" />}
       <a href={lc(p.slug)} target="_blank" rel="noreferrer" className="font-medium text-zinc-100 hover:underline">{p.n}. {p.title}</a>
       <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400"><span className={`h-2 w-2 rounded-full ${DIFF_DOT[p.diff]}`} />{DIFF[p.diff]}</span>
-      <span className="text-xs text-zinc-500">{TOPIC_NAME[p.topic]} · {EVIDENCE_LABEL[p.evidence]}</span>
+      <span className="text-xs text-zinc-500">{TOPIC_NAME[p.topic]} · {EVIDENCE_LABEL[p.evidence]}{tag && ` · ${tag}`}</span>
       {best && <span className="tnum text-xs text-zinc-500">best: {best.result === 'solo' ? `solo in ${best.minutes} min` : RESULT[best.result].toLowerCase()}</span>}
       <button onClick={() => onLog(p)} className="ml-auto rounded-md border border-zinc-800 px-2 py-0.5 text-xs text-zinc-300 hover:border-zinc-600">Log attempt</button>
       {p.note && <p className="basis-full pl-7 text-sm text-zinc-500">{p.note}</p>}
@@ -85,7 +266,7 @@ function ProblemRow({ p, best, onLog }: { p: PrepProblem; best?: Attempt; onLog:
   );
 }
 
-function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; s: PrepState; update: (f: (x: PrepState) => PrepState) => void; onLog: (p: PrepProblem) => void; onMock: (k: 'oa' | 'final') => void; goQuiz: () => void }) {
+function TodayTab({ pack, s, update, onLog, onMock, goQuiz, aside }: { pack: PrepPack; s: PrepState; update: Update; onLog: (p: PrepProblem) => void; onMock: (k: 'oa' | 'final') => void; goQuiz: () => void; aside?: ReactNode }) {
   const today = dayKey();
   const phase = phaseFor(pack, today);
   const week = weekFor(pack, today);
@@ -135,6 +316,7 @@ function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; 
       </div>
 
       <div className={COL}>
+        {aside}
         <Card className="p-5">
           <p className="text-sm text-zinc-500">{week.from} to {week.to}</p>
           <h3 className="text-xl font-semibold text-zinc-100">{week.name}</h3>
@@ -143,8 +325,8 @@ function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; 
           <div className="mt-4 flex items-baseline justify-between"><span className="text-sm font-medium text-zinc-200">This week's problems</span><span className="tnum text-sm text-zinc-500">{solvedWeek} of {weekProbs.length} solved on your own</span></div>
           <Bar value={weekProbs.length ? solvedWeek / weekProbs.length : 0} color="bg-emerald-500" />
           {next && <p className="mt-3 text-sm text-zinc-300">Start with <a className="font-medium text-violet-300 hover:underline" href={lc(next.slug)} target="_blank" rel="noreferrer">{next.n}. {next.title}</a></p>}
-          <ul className="mt-2 divide-y divide-zinc-800">{weekProbs.map((p) => <ProblemRow key={p.n} p={p} best={best.get(p.n)} onLog={onLog} />)}</ul>
-          <p className="mt-4 text-sm font-medium text-zinc-200">Systems block this week</p>
+          <ul className="mt-2 divide-y divide-zinc-800">{weekProbs.map((p) => <ProblemRow key={p.n} p={p} best={best.get(p.n)} onLog={onLog} tag={tagFor(pack, p.n)} />)}</ul>
+          <p className="mt-4 text-sm font-medium text-zinc-200">Also this week</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-zinc-400">{week.extra.map((x) => <li key={x}>{x}</li>)}</ul>
         </Card>
         <Card className="p-5">
@@ -164,7 +346,7 @@ function TodayTab({ pack, s, update, onLog, onMock, goQuiz }: { pack: PrepPack; 
   );
 }
 
-function QuizTab({ pack, s, update }: { pack: PrepPack; s: PrepState; update: (f: (x: PrepState) => PrepState) => void }) {
+function QuizTab({ pack, s, update }: { pack: PrepPack; s: PrepState; update: Update }) {
   const today = dayKey();
   const [kind, setKind] = useState<'daily' | 'weekly'>('daily');
   const qs = useMemo(() => (kind === 'daily' ? dailyQuiz(pack, s, today) : weeklyQuiz(pack, today)), [kind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,10 +358,10 @@ function QuizTab({ pack, s, update }: { pack: PrepPack; s: PrepState; update: (f
   const finish = () => {
     const byTopic: Partial<Record<PrepTopic, [number, number]>> = {};
     for (const q of qs) { const t = byTopic[q.topic] ?? [0, 0]; t[1]++; if (picks[q.id] === q.answer) t[0]++; byTopic[q.topic] = t; }
-    update((x) => ({ ...x, quizzes: [...x.quizzes, { at: Date.now(), day: today, kind, total: qs.length, correct, byTopic, wrong: qs.filter((q) => picks[q.id] !== q.answer).map((q) => q.id) }] }));
+    update((x) => ({ ...x, quizzes: [...x.quizzes, { at: Date.now(), day: today, kind, total: qs.length, correct, byTopic, wrong: qs.filter((q) => picks[q.id] !== q.answer).map((q) => q.id), pack: pack.id }] }));
     setDone(true);
   };
-  const past = s.quizzes.filter((q) => q.kind === kind).slice(-8);
+  const past = s.quizzes.filter((q) => q.kind === kind && (q.pack ?? 'core') === pack.id).slice(-8);
   const pct = Math.round((correct / qs.length) * 100);
 
   return (
@@ -240,7 +422,7 @@ function Stat({ label, now, before, unit = '', target, lowerIsBetter }: { label:
   );
 }
 
-function TrackerTab({ pack, s, now, before, onLog, onMock, update }: { pack: PrepPack; s: PrepState; now: ReturnType<typeof lastWeek>; before: ReturnType<typeof lastWeek>; onLog: (p: PrepProblem) => void; onMock: (k: 'oa' | 'final') => void; update: (f: (x: PrepState) => PrepState) => void }) {
+function TrackerTab({ pack, s, now, before, onLog, onMock, update }: { pack: PrepPack; s: PrepState; now: ReturnType<typeof lastWeek>; before: ReturnType<typeof lastWeek>; onLog: (p: PrepProblem) => void; onMock: (k: 'oa' | 'final') => void; update: Update }) {
   const stats = topicStats(pack, s).sort((a, b) => (a.score ?? 2) - (b.score ?? 2));
   const weak = weakTopics(pack, s).slice(0, 3);
   const t = pack.targets;
@@ -412,11 +594,11 @@ function ProblemsTab({ pack, s, onLog }: { pack: PrepPack; s: PrepState; onLog: 
     <div className="max-w-4xl">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <select className={sel} value={topic} onChange={(e) => setTopic(e.target.value as PrepTopic | 'all')}><option value="all">Every topic</option>{topics.map((t) => <option key={t} value={t}>{TOPIC_NAME[t]}</option>)}</select>
-        <select className={sel} value={ev} onChange={(e) => setEv(e.target.value as typeof ev)}><option value="all">All problems</option><option value="company">{pack.name} reported or tagged</option><option value="practice">Pattern builders</option></select>
+        <select className={sel} value={ev} onChange={(e) => setEv(e.target.value as typeof ev)}><option value="all">All problems</option><option value="company">{pack.id === 'core' ? 'Reported or tagged somewhere' : `${pack.name} reported or tagged`}</option><option value="practice">Pattern builders</option></select>
         <span className="tnum ml-auto text-sm text-zinc-500">{solo} of {pack.problems.length} solved on your own</span>
       </div>
-      <p className="mb-2 text-sm text-zinc-500">Seen in candidate reports is the strongest signal, then tagged recently, then the tag list. Pattern builders are the classic first problem for a pattern the loop leans on.</p>
-      <ul className="divide-y divide-zinc-800">{list.map((p) => <ProblemRow key={p.n} p={p} best={best.get(p.n)} onLog={onLog} />)}</ul>
+      <p className="mb-2 text-sm text-zinc-500">{pack.id === 'core' ? 'Every problem here is on the list of two or more of your companies, so one solve counts for all of them.' : 'Problems marked in your shared base count from your base work. Seen in candidate reports is the strongest signal, then tagged recently, then the tag list.'}</p>
+      <ul className="divide-y divide-zinc-800">{list.map((p) => <ProblemRow key={p.n} p={p} best={best.get(p.n)} onLog={onLog} tag={tagFor(pack, p.n)} />)}</ul>
       <SectionTitle><span className="mt-8 block">Beyond LeetCode</span></SectionTitle>
       <ul className="space-y-2">{pack.extraPractice.map((x) => <li key={x.title}><span className="font-medium text-zinc-100">{x.title}.</span> <span className="text-zinc-400">{x.what}</span></li>)}</ul>
     </div>
@@ -489,16 +671,17 @@ function VideosTab({ pack }: { pack: PrepPack }) {
   );
 }
 
-export { TodayTab, QuizTab, TrackerTab, ProblemsTab, ProcessTab, VideosTab };
+export { TodayTab, QuizTab, TrackerTab, ProblemsTab, ProcessTab, VideosTab, ExtrasTab, CompaniesTab, CallsCard, HoursCard };
 
-function HoursCard({ pack, s, update }: { pack: PrepPack; s: PrepState; update: (f: (x: PrepState) => PrepState) => void }) {
-  const h = hoursSummary(pack, s);
-  const all = PACKS.length > 1 ? PACKS.reduce((a, p) => a + (p.id === pack.id ? h.done : hoursSummary(p, loadState(p.id)).done), 0) : h.done;
+function HoursCard({ pack, s, update }: { pack: PrepPack; s: PrepState; update: Update }) {
+  const h = pageHours(pack, s);
+  const { level, next } = levelFor(h.done, h.goal);
   const [adding, setAdding] = useState(false);
   const [mins, setMins] = useState(60);
   const [note, setNote] = useState('');
-  const gap = h.doneBeforeToday - h.plannedSoFar;
-  const toH = (m: number) => Math.round(m / 6) / 10;
+  const b = h.base;
+  const gap = b.doneBeforeToday - b.plannedSoFar;
+  const core = pack.id === 'core';
   return (
     <Card className="mt-5 p-5">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
@@ -507,24 +690,29 @@ function HoursCard({ pack, s, update }: { pack: PrepPack; s: PrepState; update: 
           <p className="tnum text-[34px] font-bold leading-none text-zinc-100">{toH(h.done)} h</p>
         </div>
         <div>
-          <p className="text-sm text-zinc-500">Goal to be fully ready</p>
+          <p className="text-sm text-zinc-500">{core ? 'Goal for a strong base' : `Goal to be ready for ${pack.name}`}</p>
           <p className="tnum text-[34px] font-bold leading-none text-zinc-400">{Math.round(h.goal / 60)} h</p>
         </div>
         <div>
           <p className="text-sm text-zinc-500">Level</p>
-          <p className="text-xl font-semibold text-zinc-100">{h.level ? <span className="hl">{h.level.name}</span> : 'Just starting'}</p>
+          <p className="text-xl font-semibold text-zinc-100">{level ? <span className="hl">{level.name}</span> : 'Just starting'}</p>
         </div>
         <div className="min-w-[200px] flex-1">
-          <div className="mb-1 flex justify-between text-sm"><span className="text-zinc-400">{Math.round((h.done / Math.max(1, h.goal)) * 100)}% of the plan</span><span className="tnum text-zinc-500">by {h.goalDay}</span></div>
+          <div className="mb-1 flex justify-between text-sm"><span className="text-zinc-400">{Math.min(100, Math.round((h.done / Math.max(1, h.goal)) * 100))}% of the goal</span><span className="tnum text-zinc-500">base plan runs to {b.goalDay}</span></div>
           <Bar value={h.done / Math.max(1, h.goal)} color="bg-emerald-500" />
         </div>
       </div>
-      <p className="mt-3 text-sm text-zinc-400">
-        {h.next ? <>{toH(h.next.hours * 60 - h.done)} h more to reach <span className="font-medium text-zinc-200">{h.next.name}</span>. </> : 'You finished the whole plan. Champion. '}
-        {h.plannedSoFar > 0 && (gap >= 0 ? <>You are on pace{gap > 0 ? <>, {toH(gap)} h ahead of the plan</> : ''}.</> : <>The plan had {toH(h.plannedSoFar)} h before today, so {toH(-gap)} h to catch up.</>)}
-        {' '}Today: {fmtHours(h.today)}.{PACKS.length > 1 && <> All company prep together: {toH(all)} h.</>}
+      <p className="mt-3 text-sm text-zinc-300">
+        Shared base {toH(b.done)} of {Math.round(b.goal / 60)} h.
+        {h.extras.map((e) => <span key={e.pack.id}> {e.pack.name} extras {toH(e.done)} of {toH(e.goal)} h.</span>)}
+        {core && ' Other companies add their extras only when they call you.'}
       </p>
-      <p className="mt-1 text-xs text-zinc-500">Counts every block you tick on the Today tab, plus time you add here.{' '}
+      <p className="mt-1 text-sm text-zinc-400">
+        {next ? <>{toH(next.hours * 60 - h.done)} h more to reach <span className="font-medium text-zinc-200">{next.name}</span>. </> : 'You finished the whole goal. Champion. '}
+        {b.plannedSoFar > 0 && (gap >= 0 ? <>The base plan is on pace{gap > 0 ? <>, {toH(gap)} h ahead</> : ''}.</> : <>The base plan had {toH(b.plannedSoFar)} h before today, so {toH(-gap)} h to catch up.</>)}
+        {' '}Today: {fmtHours(b.today)}.
+      </p>
+      <p className="mt-1 text-xs text-zinc-500">Counts the base blocks you tick, the company extras you finish and any time you add here. Each hour counts once, whichever page you are on.{' '}
         {!adding && <button onClick={() => setAdding(true)} className="text-violet-300 hover:underline">Add study time</button>}
       </p>
       {adding && (

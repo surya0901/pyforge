@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Database, ShieldCheck, Timer, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight } from 'lucide-react';
+import { BarChart3, BookOpen, Database, ShieldCheck, Timer, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench, ChevronDown, ChevronRight, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -30,6 +30,7 @@ import SqlPractice from './components/SqlPractice';
 import SpeedRound from './components/SpeedRound';
 import ResumeDefense from './components/ResumeDefense';
 import { PACKS } from './data/prep';
+import { CORE } from './data/prep/core';
 import { getDB, pullProgress, pushProgress, watchNeetcode, type NeetcodeStatus } from './lib/cloud';
 import { Kbd, PageTitle } from './components/ui';
 import { ALL, BUGS, PATTERN_DRILLS, SYNTAX } from './data';
@@ -41,7 +42,7 @@ type NavItem = { id: Mode; label: string; icon: typeof Keyboard; key: string };
 const PREP_GROUP = 'Company prep';
 const GROUPS: { name: string; items: NavItem[] }[] = [
   { name: '', items: [{ id: 'coach', label: 'Today', icon: Compass, key: 't' }, { id: 'portal', label: 'Job portal', icon: Inbox, key: 'j' }, { id: 'results', label: 'Resume results', icon: FileSearch, key: 'v' }, { id: 'roadmap', label: 'Roadmap', icon: GitBranch, key: 'o' }, { id: 'path', label: 'Study path', icon: MapIcon, key: 'n' }, { id: 'learn', label: 'Patterns', icon: GraduationCap, key: 'l' }] },
-  { name: PREP_GROUP, items: PACKS.map((p, i) => ({ id: `prep-${p.id}` as Mode, label: p.name, icon: Trophy, key: i === 0 ? 'z' : '' })) },
+  { name: PREP_GROUP, items: [{ id: 'prep-core' as Mode, label: 'Shared base', icon: Landmark, key: 'z' }, ...PACKS.map((p) => ({ id: `prep-${p.id}` as Mode, label: p.name, icon: Trophy, key: '' }))] },
   { name: 'Coding drills', items: [
     { id: 'blueprint', label: 'Blueprint builder', icon: Blocks, key: 'u' },
     { id: 'syntax', label: 'Syntax recall', icon: Keyboard, key: 's' },
@@ -210,7 +211,7 @@ export default function App() {
   const days = streak(progress.days);
 
   const body = () => {
-    if (mode.startsWith('prep-')) { const pk = PACKS.find((p) => `prep-${p.id}` === mode); if (pk) return <CompanyPrep key={pk.id} pack={pk} />; }
+    if (mode.startsWith('prep-')) { const pk = mode === 'prep-core' ? CORE : PACKS.find((p) => `prep-${p.id}` === mode); if (pk) return <CompanyPrep key={pk.id} pack={pk} go={(id) => nav(`prep-${id}` as Mode)} />; }
     switch (mode) {
       case 'coach': return <Coach progress={progress} open={open} solved={solved} onLearn={learn} />;
       case 'path': return <StudyPath progress={progress} solved={solved} syncedAt={ncCloud?.updatedAt ?? ncSyncedAt} cloud={cloud && !!ncCloud} pace={pace} setPace={setPace} toggleLocal={toggleLocal} open={open} />;
@@ -287,11 +288,11 @@ export default function App() {
             <div key={g.name || 'home'}>
               {g.name === PREP_GROUP ? (
                 <button onClick={() => setPrepOpen(!prepOpen)} aria-expanded={prepOpen} className="mb-1 flex w-full items-center justify-between rounded-md px-2 text-[13px] font-medium text-zinc-500 hover:text-zinc-200">
-                  <span>{g.name} <span className="tnum text-zinc-600">{g.items.length}</span></span>
-                  <span className="flex items-center gap-1 text-xs">{prepOpen ? 'Hide' : 'Show'}{prepOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
+                  <span>{g.name} <span className="tnum text-zinc-600">{PACKS.length}</span></span>
+                  <span className="flex items-center gap-1 text-xs">{prepOpen ? 'Hide companies' : 'Show companies'}{prepOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
                 </button>
               ) : g.name && <div className="mb-1 px-2 text-[13px] font-medium text-zinc-500">{g.name}</div>}
-              {g.items.filter((n) => g.name !== PREP_GROUP || prepOpen || mode === n.id).map((n) => (
+              {g.items.filter((n) => g.name !== PREP_GROUP || prepOpen || mode === n.id || n.id === 'prep-core').map((n) => (
                 <button key={n.id} onClick={() => nav(n.id)}
                   className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[15px] transition-colors ${mode === n.id ? 'bg-zinc-950 font-semibold text-zinc-100 shadow-[inset_3px_0_0_rgb(var(--hl-500))]' : 'text-zinc-400 hover:text-zinc-100'}`}>
                   <n.icon size={16} strokeWidth={mode === n.id ? 2.3 : 1.8} />
@@ -313,7 +314,7 @@ export default function App() {
       <main className="min-w-0 flex-1">
         <header className={`sticky top-0 z-30 bg-zinc-950/90 backdrop-blur ${showFilters ? 'border-b border-zinc-800' : 'md:hidden'}`}>
           <div className="flex items-center gap-1 overflow-x-auto px-3 py-2 md:hidden">
-            {ALL_NAV.filter((n) => !n.id.startsWith('prep-') || prepOpen || mode === n.id).map((n) => (
+            {ALL_NAV.filter((n) => !n.id.startsWith('prep-') || prepOpen || mode === n.id || n.id === 'prep-core').map((n) => (
               <button key={n.id} onClick={() => nav(n.id)} className={`flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm ${mode === n.id ? 'bg-zinc-900 font-semibold text-zinc-100' : 'text-zinc-400'}`}>
                 <n.icon size={14} />{n.label}
               </button>
