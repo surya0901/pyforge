@@ -1,7 +1,9 @@
 import { CITADEL } from './citadel';
 import { HRT } from './hrt';
 import { JANESTREET } from './janestreet';
+import { META } from './meta';
+import { GOOGLE } from './google';
 import type { PrepPack } from './types';
 
 /** Citadel first: it is the live process. The rest follow the order of the Pyforge target list. */
-export const PACKS: PrepPack[] = [CITADEL, HRT, JANESTREET];
+export const PACKS: PrepPack[] = [CITADEL, HRT, JANESTREET, META, GOOGLE];
