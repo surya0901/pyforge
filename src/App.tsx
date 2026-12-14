@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, FileSearch, Blocks, Briefcase, Bug, Boxes, ChevronsDown, ClipboardCheck, Compass, GitBranch, GraduationCap, Keyboard, Layers, Map as MapIcon, MessageSquareQuote, Mic, Moon, Inbox, Network, Sun, Target, Trophy, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BlueprintBuilder, { WeakIdioms } from './components/BlueprintBuilder';
 import BugHunter from './components/BugHunter';
@@ -25,6 +25,8 @@ import { getUnlockAll, isUnlocked, roadmapStatus, saveUnlockAll, solvedDrillIds 
 import { ReferenceContent, ReferenceDrawer } from './components/Reference';
 import StudyPath from './components/StudyPath';
 import SyntaxDrill from './components/SyntaxDrill';
+import CompanyPrep from './components/CompanyPrep';
+import { PACKS } from './data/prep';
 import { getDB, pullProgress, pushProgress, watchNeetcode, type NeetcodeStatus } from './lib/cloud';
 import { Kbd, PageTitle } from './components/ui';
 import { ALL, BUGS, PATTERN_DRILLS, SYNTAX } from './data';
@@ -35,6 +37,7 @@ import type { CompanyId, LessonState, Mode, PatternId, Progress } from './types'
 type NavItem = { id: Mode; label: string; icon: typeof Keyboard; key: string };
 const GROUPS: { name: string; items: NavItem[] }[] = [
   { name: '', items: [{ id: 'coach', label: 'Today', icon: Compass, key: 't' }, { id: 'portal', label: 'Job portal', icon: Inbox, key: 'j' }, { id: 'results', label: 'Resume results', icon: FileSearch, key: 'v' }, { id: 'roadmap', label: 'Roadmap', icon: GitBranch, key: 'o' }, { id: 'path', label: 'Study path', icon: MapIcon, key: 'n' }, { id: 'learn', label: 'Patterns', icon: GraduationCap, key: 'l' }] },
+  { name: 'Company prep', items: PACKS.map((p, i) => ({ id: `prep-${p.id}` as Mode, label: p.name, icon: Trophy, key: i === 0 ? 'z' : '' })) },
   { name: 'Coding drills', items: [
     { id: 'blueprint', label: 'Blueprint builder', icon: Blocks, key: 'u' },
     { id: 'syntax', label: 'Syntax recall', icon: Keyboard, key: 's' },
@@ -198,6 +201,7 @@ export default function App() {
   const days = streak(progress.days);
 
   const body = () => {
+    if (mode.startsWith('prep-')) { const pk = PACKS.find((p) => `prep-${p.id}` === mode); if (pk) return <CompanyPrep key={pk.id} pack={pk} />; }
     switch (mode) {
       case 'coach': return <Coach progress={progress} open={open} solved={solved} onLearn={learn} />;
       case 'path': return <StudyPath progress={progress} solved={solved} syncedAt={ncCloud?.updatedAt ?? ncSyncedAt} cloud={cloud && !!ncCloud} pace={pace} setPace={setPace} toggleLocal={toggleLocal} open={open} />;

@@ -2,6 +2,7 @@
   "about": "Surya's daily Pyforge routine. Same order every day. Read by the 6 AM email.",
   "site": "https://surya0901.github.io/pyforge/",
   "how_to_pick_today": {
+    "first": "Check active_plan first. If today falls inside citadel_plan from and to, build the day from citadel_plan and skip days and weeks.",
     "timezone": "America/New_York",
     "day": "Take today's date in America/New_York and use days[<weekday name in lower case>], for example days.monday.",
     "week": "week = ((anchor_week - 1 + floor((today - anchor_date) in days / 7)) mod 10) + 1. Then use the entry in weeks whose range contains week.",
@@ -650,5 +651,968 @@
   ],
   "extra_rotation": "One extra page a day so every sidebar page is used each week: Mon Syntax recall, Tue System design, Wed Practical rounds, Thu Syntax recall, Fri Companies, Sun Roadmap and Stats review. Saturday has the Mock OA instead.",
   "timing": "No clock times. Each block shows roughly how long it takes (block_minutes per day). Do the blocks in order, whenever suits you.",
-  "follow_ups": "Optional: the Follow-ups page has six ladders of deeper interview follow-ups (top K, HashMap, compareAndSet, EXPLAIN and index cost, what breaks at 10x, your project), each with a free PDF. Each week block lists one or two under optional. Good right after a mock interview. They add no time to the daily checklist."
+  "follow_ups": "Optional: the Follow-ups page has six ladders of deeper interview follow-ups (top K, HashMap, compareAndSet, EXPLAIN and index cost, what breaks at 10x, your project), each with a free PDF. Each week block lists one or two under optional. Good right after a mock interview. They add no time to the daily checklist.",
+  "citadel_plan": {
+    "about": "Citadel SWE new grad prep. While today is inside the dates below, the 6 AM email uses this plan instead of days and weeks. It lives on the Citadel page in Pyforge.",
+    "page": "Citadel (Company prep in the sidebar)",
+    "from": "2026-12-14",
+    "to": "2027-04-30",
+    "how_to_pick_today": "Find the phase whose from and to contain today (America/New_York). Use phase.weekday Monday to Friday, phase.saturday on Saturday, phase.sunday on Sunday. Then find the week in weeks whose from and to contain today and list its problems and its systems topics.",
+    "minimum_day": "Rough day: the 10 question quiz on the Citadel page, one problem and one story out loud. Never miss twice in a row.",
+    "targets": {
+      "medium": 25,
+      "hard": 45,
+      "quiz": 80,
+      "soloRate": 70
+    },
+    "phases": [
+      {
+        "id": "sprint",
+        "name": "Home sprint",
+        "from": "2026-12-14",
+        "to": "2026-12-30",
+        "note": "About 10 focused hours on weekdays, 7 on Saturday, 4.5 on Sunday, with real breaks. Sleep 8 hours. That is what makes the hours stick.",
+        "weekday": {
+          "total_minutes": 590,
+          "items": [
+            {
+              "name": "Warm up quiz",
+              "minutes": 15,
+              "what": "Today's 10 question quiz on this page. It leans on your weak topics."
+            },
+            {
+              "name": "Pattern block",
+              "minutes": 120,
+              "what": "This week's pattern. Read the lesson, then 3 problems from the week list. Untimed, but no hints for the first 20 minutes."
+            },
+            {
+              "name": "Break",
+              "minutes": 15,
+              "what": "Stand up, water, no phone.",
+              "rest": true
+            },
+            {
+              "name": "Citadel set",
+              "minutes": 120,
+              "what": "2 to 3 problems from the Citadel list, timed. 25 minutes for a medium, 45 for a hard. Talk out loud."
+            },
+            {
+              "name": "Lunch and a walk",
+              "minutes": 60,
+              "what": "Away from the screen.",
+              "rest": true
+            },
+            {
+              "name": "Systems block",
+              "minutes": 90,
+              "what": "C++, concurrency, OS and networking. The week card says which topic."
+            },
+            {
+              "name": "Break",
+              "minutes": 15,
+              "what": "Short reset.",
+              "rest": true
+            },
+            {
+              "name": "Timed round",
+              "minutes": 90,
+              "what": "Mon, Wed, Fri: a mock OA (2 problems in 75 minutes). Tue, Thu: a 45 minute live mock out loud, then write up what slowed you down."
+            },
+            {
+              "name": "Applications and recruiter replies",
+              "minutes": 60,
+              "what": "Keep the pipeline moving. One hour, then stop."
+            },
+            {
+              "name": "Dinner and exercise",
+              "minutes": 90,
+              "what": "Move your body. It helps memory more than another hour of problems.",
+              "rest": true
+            },
+            {
+              "name": "Redo the misses",
+              "minutes": 75,
+              "what": "Every problem you missed or needed a hint on today, from a blank file. Log each one."
+            },
+            {
+              "name": "Story and tomorrow",
+              "minutes": 20,
+              "what": "One behavioral story out loud, then write tomorrow's first problem."
+            }
+          ]
+        },
+        "saturday": {
+          "total_minutes": 420,
+          "items": [
+            {
+              "name": "Warm up quiz",
+              "minutes": 15,
+              "what": "Today's quiz."
+            },
+            {
+              "name": "Mock final round",
+              "minutes": 150,
+              "what": "Three 45 minute rounds back to back, each opening with 10 minutes of resume talk. Press Start mock final round below."
+            },
+            {
+              "name": "Break",
+              "minutes": 30,
+              "what": "Real break.",
+              "rest": true
+            },
+            {
+              "name": "Review the mock",
+              "minutes": 90,
+              "what": "Redo anything you did not finish, from a blank file."
+            },
+            {
+              "name": "Lunch",
+              "minutes": 60,
+              "what": "Away from the screen.",
+              "rest": true
+            },
+            {
+              "name": "Citadel hards",
+              "minutes": 120,
+              "what": "2 hard problems from the Citadel list, 45 minutes each, then read the best solution."
+            },
+            {
+              "name": "Applications",
+              "minutes": 45,
+              "what": "Quick pass. Evening off."
+            }
+          ]
+        },
+        "sunday": {
+          "total_minutes": 270,
+          "items": [
+            {
+              "name": "Weekly check",
+              "minutes": 30,
+              "what": "The 20 question weekly check on this page. Compare with last week."
+            },
+            {
+              "name": "Redo the week",
+              "minutes": 120,
+              "what": "Every miss from this week, from blank."
+            },
+            {
+              "name": "Lunch",
+              "minutes": 60,
+              "what": "Rest.",
+              "rest": true
+            },
+            {
+              "name": "Systems review",
+              "minutes": 60,
+              "what": "Explain the week's systems topic out loud as if teaching it."
+            },
+            {
+              "name": "Story bank",
+              "minutes": 45,
+              "what": "Two stories out loud with a timer, 2 minutes each."
+            },
+            {
+              "name": "Plan next week",
+              "minutes": 15,
+              "what": "Read next week's card. Rest of the day off."
+            }
+          ]
+        }
+      },
+      {
+        "id": "india",
+        "name": "India trip",
+        "from": "2026-12-31",
+        "to": "2027-02-05",
+        "note": "Family comes first. About 3.5 hours on normal days, a 1 hour minimum day when travelling. If an interview gets scheduled during the trip, switch that week to the home sprint days.",
+        "weekday": {
+          "total_minutes": 210,
+          "items": [
+            {
+              "name": "Warm up quiz",
+              "minutes": 15,
+              "what": "Works on the phone."
+            },
+            {
+              "name": "Two timed problems",
+              "minutes": 90,
+              "what": "From this week's list. 25 minutes per medium, 45 per hard."
+            },
+            {
+              "name": "Break",
+              "minutes": 15,
+              "what": "Short reset.",
+              "rest": true
+            },
+            {
+              "name": "Systems reading",
+              "minutes": 45,
+              "what": "This week's systems topic. Phone friendly."
+            },
+            {
+              "name": "Redo yesterday's miss",
+              "minutes": 45,
+              "what": "From a blank file."
+            },
+            {
+              "name": "One story out loud",
+              "minutes": 15,
+              "what": "Two minutes with a timer."
+            }
+          ]
+        },
+        "saturday": {
+          "total_minutes": 135,
+          "items": [
+            {
+              "name": "Mock OA",
+              "minutes": 75,
+              "what": "2 problems, 75 minutes. Press Start mock OA below."
+            },
+            {
+              "name": "Review it",
+              "minutes": 45,
+              "what": "Redo what you missed."
+            },
+            {
+              "name": "Warm up quiz",
+              "minutes": 15,
+              "what": "Today's quiz."
+            }
+          ]
+        },
+        "sunday": {
+          "total_minutes": 90,
+          "items": [
+            {
+              "name": "Weekly check",
+              "minutes": 30,
+              "what": "The 20 question check."
+            },
+            {
+              "name": "Redo the week",
+              "minutes": 60,
+              "what": "The week's misses, from blank."
+            }
+          ]
+        }
+      },
+      {
+        "id": "final",
+        "name": "Back home, final push",
+        "from": "2027-02-06",
+        "to": "2027-04-30",
+        "note": "Same shape as the home sprint, with a timed round every day. Use it until the offer.",
+        "weekday": {
+          "total_minutes": 470,
+          "items": [
+            {
+              "name": "Warm up quiz",
+              "minutes": 15,
+              "what": "Today's quiz."
+            },
+            {
+              "name": "Citadel set",
+              "minutes": 120,
+              "what": "3 problems from the Citadel list, timed, out loud."
+            },
+            {
+              "name": "Break",
+              "minutes": 15,
+              "what": "Reset.",
+              "rest": true
+            },
+            {
+              "name": "Timed round",
+              "minutes": 90,
+              "what": "A mock OA or a live mock every day."
+            },
+            {
+              "name": "Lunch and a walk",
+              "minutes": 60,
+              "what": "Away from the screen.",
+              "rest": true
+            },
+            {
+              "name": "Systems block",
+              "minutes": 90,
+              "what": "C++, concurrency, OS and networking."
+            },
+            {
+              "name": "Applications and recruiter replies",
+              "minutes": 60,
+              "what": "One hour."
+            },
+            {
+              "name": "Dinner and exercise",
+              "minutes": 90,
+              "what": "Move.",
+              "rest": true
+            },
+            {
+              "name": "Redo the misses",
+              "minutes": 75,
+              "what": "From blank, then log them."
+            },
+            {
+              "name": "Story and tomorrow",
+              "minutes": 20,
+              "what": "One story out loud, then tomorrow's first problem."
+            }
+          ]
+        },
+        "saturday": {
+          "total_minutes": 330,
+          "items": [
+            {
+              "name": "Mock final round",
+              "minutes": 150,
+              "what": "Three 45 minute rounds."
+            },
+            {
+              "name": "Review the mock",
+              "minutes": 90,
+              "what": "Redo the misses."
+            },
+            {
+              "name": "Citadel hards",
+              "minutes": 90,
+              "what": "2 hards."
+            }
+          ]
+        },
+        "sunday": {
+          "total_minutes": 195,
+          "items": [
+            {
+              "name": "Weekly check",
+              "minutes": 30,
+              "what": "Compare with last week."
+            },
+            {
+              "name": "Redo the week",
+              "minutes": 120,
+              "what": "From blank."
+            },
+            {
+              "name": "Story bank",
+              "minutes": 45,
+              "what": "Two stories out loud."
+            }
+          ]
+        }
+      }
+    ],
+    "weeks": [
+      {
+        "name": "Week 1: OA core",
+        "from": "2026-12-14",
+        "to": "2026-12-20",
+        "theme": "The OA can come any day, so start with what it tests most.",
+        "goal": "Mediums in 30 minutes or less. Both Saturday mock OA problems at least half solved. Quiz at 70% or more.",
+        "systems": [
+          "Mon: C++ memory basics, stack versus heap, RAII",
+          "Tue: smart pointers and move semantics",
+          "Wed: std::vector internals, write reserve and push_back on paper",
+          "Thu: STL container costs",
+          "Fri: virtual functions and vtables"
+        ],
+        "problems": [
+          {
+            "n": 560,
+            "title": "Subarray Sum Equals K",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/subarray-sum-equals-k/"
+          },
+          {
+            "n": 523,
+            "title": "Continuous Subarray Sum",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/continuous-subarray-sum/"
+          },
+          {
+            "n": 1395,
+            "title": "Count Number of Teams",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/count-number-of-teams/"
+          },
+          {
+            "n": 3,
+            "title": "Longest Substring Without Repeating Characters",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/longest-substring-without-repeating-characters/"
+          },
+          {
+            "n": 76,
+            "title": "Minimum Window Substring",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/minimum-window-substring/"
+          },
+          {
+            "n": 239,
+            "title": "Sliding Window Maximum",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/sliding-window-maximum/"
+          },
+          {
+            "n": 875,
+            "title": "Koko Eating Bananas",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/koko-eating-bananas/"
+          },
+          {
+            "n": 1011,
+            "title": "Capacity To Ship Packages Within D Days",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/"
+          },
+          {
+            "n": 2702,
+            "title": "Minimum Operations to Make Numbers Non-positive",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/minimum-operations-to-make-numbers-non-positive/"
+          },
+          {
+            "n": 56,
+            "title": "Merge Intervals",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/merge-intervals/"
+          },
+          {
+            "n": 435,
+            "title": "Non-overlapping Intervals",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/non-overlapping-intervals/"
+          },
+          {
+            "n": 253,
+            "title": "Meeting Rooms II",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/meeting-rooms-ii/"
+          },
+          {
+            "n": 2402,
+            "title": "Meeting Rooms III",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/meeting-rooms-iii/"
+          },
+          {
+            "n": 1606,
+            "title": "Find Servers That Handled Most Number of Requests",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/find-servers-that-handled-most-number-of-requests/"
+          },
+          {
+            "n": 42,
+            "title": "Trapping Rain Water",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/trapping-rain-water/"
+          }
+        ]
+      },
+      {
+        "name": "Week 2: Heaps and graphs",
+        "from": "2026-12-21",
+        "to": "2026-12-27",
+        "theme": "The two topics Citadel candidates report most in live rounds.",
+        "goal": "Running median and topological sort from blank in 15 minutes each. Quiz at 75%.",
+        "systems": [
+          "Mon: threads versus processes",
+          "Tue: mutex and condition variables",
+          "Wed: write a bounded producer consumer queue",
+          "Thu: atomics and false sharing",
+          "Fri: how to run islands in parallel with union find"
+        ],
+        "problems": [
+          {
+            "n": 215,
+            "title": "Kth Largest Element in an Array",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/kth-largest-element-in-an-array/"
+          },
+          {
+            "n": 347,
+            "title": "Top K Frequent Elements",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/top-k-frequent-elements/"
+          },
+          {
+            "n": 295,
+            "title": "Find Median from Data Stream",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/find-median-from-data-stream/"
+          },
+          {
+            "n": 23,
+            "title": "Merge k Sorted Lists",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/merge-k-sorted-lists/"
+          },
+          {
+            "n": 1801,
+            "title": "Number of Orders in the Backlog",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/number-of-orders-in-the-backlog/"
+          },
+          {
+            "n": 200,
+            "title": "Number of Islands",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/number-of-islands/"
+          },
+          {
+            "n": 694,
+            "title": "Number of Distinct Islands",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/number-of-distinct-islands/"
+          },
+          {
+            "n": 994,
+            "title": "Rotting Oranges",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/rotting-oranges/"
+          },
+          {
+            "n": 207,
+            "title": "Course Schedule",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/course-schedule/"
+          },
+          {
+            "n": 210,
+            "title": "Course Schedule II",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/course-schedule-ii/"
+          },
+          {
+            "n": 269,
+            "title": "Alien Dictionary",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/alien-dictionary/"
+          },
+          {
+            "n": 127,
+            "title": "Word Ladder",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/word-ladder/"
+          },
+          {
+            "n": 743,
+            "title": "Network Delay Time",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/network-delay-time/"
+          },
+          {
+            "n": 399,
+            "title": "Evaluate Division",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/evaluate-division/"
+          },
+          {
+            "n": 2050,
+            "title": "Parallel Courses III",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/parallel-courses-iii/"
+          },
+          {
+            "n": 1197,
+            "title": "Minimum Knight Moves",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/minimum-knight-moves/"
+          }
+        ]
+      },
+      {
+        "name": "Week 3: Design sprint",
+        "from": "2026-12-28",
+        "to": "2026-12-30",
+        "theme": "Three days on design a data structure before the trip. Saturday mock final round moves to Wednesday Dec 30.",
+        "goal": "LRU from blank in 15 minutes. One full mock final round done.",
+        "systems": [
+          "Build an order book class: add, cancel, best bid and ask, best across exchanges",
+          "Build a ring buffer, then make it single producer single consumer lock free",
+          "Dec 30: full mock final round"
+        ],
+        "problems": [
+          {
+            "n": 146,
+            "title": "LRU Cache",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/lru-cache/"
+          },
+          {
+            "n": 460,
+            "title": "LFU Cache",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/lfu-cache/"
+          },
+          {
+            "n": 380,
+            "title": "Insert Delete GetRandom O(1)",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/insert-delete-getrandom-o1/"
+          },
+          {
+            "n": 981,
+            "title": "Time Based Key-Value Store",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/time-based-key-value-store/"
+          },
+          {
+            "n": 622,
+            "title": "Design Circular Queue",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/design-circular-queue/"
+          },
+          {
+            "n": 348,
+            "title": "Design Tic-Tac-Toe",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/design-tic-tac-toe/"
+          },
+          {
+            "n": 322,
+            "title": "Coin Change",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/coin-change/"
+          },
+          {
+            "n": 300,
+            "title": "Longest Increasing Subsequence",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/longest-increasing-subsequence/"
+          }
+        ]
+      },
+      {
+        "name": "Trip weeks 1 and 2: DP",
+        "from": "2026-12-31",
+        "to": "2027-01-10",
+        "theme": "DP is easy to practice in short sessions.",
+        "goal": "Say the recurrence before you code, every time. Quiz at 80%.",
+        "systems": [
+          "TCP versus UDP and Nagle",
+          "Virtual memory and page faults",
+          "Cache hierarchy and locality"
+        ],
+        "problems": [
+          {
+            "n": 198,
+            "title": "House Robber",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/house-robber/"
+          },
+          {
+            "n": 740,
+            "title": "Delete and Earn",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/delete-and-earn/"
+          },
+          {
+            "n": 647,
+            "title": "Palindromic Substrings",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/palindromic-substrings/"
+          },
+          {
+            "n": 1143,
+            "title": "Longest Common Subsequence",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/longest-common-subsequence/"
+          },
+          {
+            "n": 72,
+            "title": "Edit Distance",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/edit-distance/"
+          },
+          {
+            "n": 188,
+            "title": "Best Time to Buy and Sell Stock IV",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/"
+          },
+          {
+            "n": 2771,
+            "title": "Longest Non-decreasing Subarray From Two Arrays",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/longest-non-decreasing-subarray-from-two-arrays/"
+          },
+          {
+            "n": 1235,
+            "title": "Maximum Profit in Job Scheduling",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/maximum-profit-in-job-scheduling/"
+          },
+          {
+            "n": 1547,
+            "title": "Minimum Cost to Cut a Stick",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/minimum-cost-to-cut-a-stick/"
+          },
+          {
+            "n": 2484,
+            "title": "Count Palindromic Subsequences",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/count-palindromic-subsequences/"
+          }
+        ]
+      },
+      {
+        "name": "Trip weeks 3 and 4: Trees, tries, backtracking",
+        "from": "2027-01-11",
+        "to": "2027-01-24",
+        "theme": "Shorter problems, good for travel days.",
+        "goal": "Autocomplete with top 3 from blank. Solo solve rate at 65%.",
+        "systems": [
+          "IPC choices and shared memory",
+          "Memory layout of a struct, padding and alignment",
+          "Python decorators and the GIL"
+        ],
+        "problems": [
+          {
+            "n": 103,
+            "title": "Binary Tree Zigzag Level Order Traversal",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/"
+          },
+          {
+            "n": 124,
+            "title": "Binary Tree Maximum Path Sum",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/binary-tree-maximum-path-sum/"
+          },
+          {
+            "n": 236,
+            "title": "Lowest Common Ancestor of a Binary Tree",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/"
+          },
+          {
+            "n": 297,
+            "title": "Serialize and Deserialize Binary Tree",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/serialize-and-deserialize-binary-tree/"
+          },
+          {
+            "n": 148,
+            "title": "Sort List",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/sort-list/"
+          },
+          {
+            "n": 208,
+            "title": "Implement Trie (Prefix Tree)",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/implement-trie-prefix-tree/"
+          },
+          {
+            "n": 642,
+            "title": "Design Search Autocomplete System",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/design-search-autocomplete-system/"
+          },
+          {
+            "n": 212,
+            "title": "Word Search II",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/word-search-ii/"
+          },
+          {
+            "n": 79,
+            "title": "Word Search",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/word-search/"
+          },
+          {
+            "n": 46,
+            "title": "Permutations",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/permutations/"
+          },
+          {
+            "n": 37,
+            "title": "Sudoku Solver",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/sudoku-solver/"
+          }
+        ]
+      },
+      {
+        "name": "Trip weeks 5 and 6: Hards and design",
+        "from": "2027-01-25",
+        "to": "2027-02-05",
+        "theme": "The hardest problems on the list, one a day.",
+        "goal": "A hard in 45 minutes about half the time.",
+        "systems": [
+          "Behavioral polish: one story per Citadel value",
+          "Write your why Citadel in 60 seconds"
+        ],
+        "problems": [
+          {
+            "n": 631,
+            "title": "Design Excel Sum Formula",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/design-excel-sum-formula/"
+          },
+          {
+            "n": 465,
+            "title": "Optimal Account Balancing",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/optimal-account-balancing/"
+          },
+          {
+            "n": 218,
+            "title": "The Skyline Problem",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/the-skyline-problem/"
+          },
+          {
+            "n": 759,
+            "title": "Employee Free Time",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/employee-free-time/"
+          },
+          {
+            "n": 1515,
+            "title": "Best Position for a Service Centre",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/best-position-for-a-service-centre/"
+          },
+          {
+            "n": 460,
+            "title": "LFU Cache",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/lfu-cache/"
+          },
+          {
+            "n": 42,
+            "title": "Trapping Rain Water",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/trapping-rain-water/"
+          }
+        ]
+      },
+      {
+        "name": "Back home: final push",
+        "from": "2027-02-06",
+        "to": "2027-04-30",
+        "theme": "Every problem seen in reports, from blank, timed. A mock every day.",
+        "goal": "Mediums in 25 minutes, hards in 45, solo rate 70%, quiz 80%. That is interview ready.",
+        "systems": [
+          "A full mock final round every Saturday",
+          "Explain one systems topic out loud a day"
+        ],
+        "problems": [
+          {
+            "n": 146,
+            "title": "LRU Cache",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/lru-cache/"
+          },
+          {
+            "n": 295,
+            "title": "Find Median from Data Stream",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/find-median-from-data-stream/"
+          },
+          {
+            "n": 23,
+            "title": "Merge k Sorted Lists",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/merge-k-sorted-lists/"
+          },
+          {
+            "n": 200,
+            "title": "Number of Islands",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/number-of-islands/"
+          },
+          {
+            "n": 269,
+            "title": "Alien Dictionary",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/alien-dictionary/"
+          },
+          {
+            "n": 127,
+            "title": "Word Ladder",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/word-ladder/"
+          },
+          {
+            "n": 37,
+            "title": "Sudoku Solver",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/sudoku-solver/"
+          },
+          {
+            "n": 322,
+            "title": "Coin Change",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/coin-change/"
+          },
+          {
+            "n": 300,
+            "title": "Longest Increasing Subsequence",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/longest-increasing-subsequence/"
+          },
+          {
+            "n": 42,
+            "title": "Trapping Rain Water",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/trapping-rain-water/"
+          },
+          {
+            "n": 1606,
+            "title": "Find Servers That Handled Most Number of Requests",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/find-servers-that-handled-most-number-of-requests/"
+          },
+          {
+            "n": 188,
+            "title": "Best Time to Buy and Sell Stock IV",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/"
+          },
+          {
+            "n": 103,
+            "title": "Binary Tree Zigzag Level Order Traversal",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/"
+          },
+          {
+            "n": 642,
+            "title": "Design Search Autocomplete System",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/design-search-autocomplete-system/"
+          },
+          {
+            "n": 208,
+            "title": "Implement Trie (Prefix Tree)",
+            "difficulty": "M",
+            "url": "https://leetcode.com/problems/implement-trie-prefix-tree/"
+          },
+          {
+            "n": 2050,
+            "title": "Parallel Courses III",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/parallel-courses-iii/"
+          },
+          {
+            "n": 2702,
+            "title": "Minimum Operations to Make Numbers Non-positive",
+            "difficulty": "H",
+            "url": "https://leetcode.com/problems/minimum-operations-to-make-numbers-non-positive/"
+          }
+        ]
+      }
+    ]
+  },
+  "active_plan": {
+    "name": "citadel_plan",
+    "note": "Use citadel_plan while today falls between its from and to dates. Outside those dates use days and weeks as before."
+  }
 }
