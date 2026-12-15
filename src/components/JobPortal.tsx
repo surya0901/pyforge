@@ -370,10 +370,10 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const [where, setWhere] = useState<'any' | 'nj'>('any');
   const [company, setCompany] = useState<'any' | 'big' | 'mine' | 'new'>('any');
   const [source, setSource] = useState<'any' | 'hidden' | 'scout'>('any');
-  const [sort, setSort] = useState<'best' | 'new' | 'priority'>('new');
+  const [sort, setSort] = useState<'best' | 'new' | 'priority' | 'score'>('new');
   // Newest posted: each day can be ranked by score on its own, or every day at once.
   const [dayRank, setDayRank] = useState<Record<string, boolean>>({});
-  const [rankAll, setRankAll] = useState(false);
+  const [rankAll, setRankAll] = useState(true);
   const [within, setWithin] = useState<'any' | '1' | '3' | '7'>('any');
   // Company order is kept fixed while you work through the list, so skipping or applying to one
   // role doesn't send that company's other roles somewhere else in the list.
@@ -431,6 +431,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
   const scored = new Map(filtered.map((j) => [j.id, rank(j, counts)]));
   if (sort === 'best') filtered.sort((a, b) => scored.get(b.id)!.score - scored.get(a.id)!.score);
   if (sort === 'new') filtered.sort((a, b) => effDate(b) - effDate(a));
+  if (sort === 'score') filtered.sort((a, b) => scoreOf(b) - scoreOf(a) || effDate(b) - effDate(a));
   // At most 2 per company in the list; the rest fold under "+N more".
   const byCo = new Map<string, FeedJob[]>();
   for (const j of filtered) { const k = normCompany(j.company); byCo.set(k, [...(byCo.get(k) ?? []), j]); }
@@ -496,7 +497,7 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           <span className="text-xs text-zinc-500">Role</span>
           <select className={sel} value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Role type"><option value="all">All technical</option><option value="swe">Software and app dev</option><option value="ai_data">AI, ML and data</option><option value="security">Security</option><option value="tech_ops">IT and tech ops</option></select>
           <span className="ml-2 text-xs text-zinc-500">Sort</span>
-          <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
+          <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="score">Highest score</option><option value="best">Best to apply first</option><option value="new">Newest posted</option><option value="priority">NJ and big companies first</option></select>
           {sort === 'new' && <button onClick={() => { setRankAll(!rankAll); setDayRank({}); }} className={`rounded-md border px-2 py-1.5 text-xs ${rankAll ? 'border-violet-500/60 bg-violet-500/15 text-violet-200' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>{rankAll ? 'Every day ranked by score' : 'Rank every day by score'}</button>}
           <span className="ml-auto text-xs text-zinc-500">{filtered.length} roles</span>
           {linkedin !== 'any' && <span className="text-xs text-zinc-500">{kindRoles.filter((j) => liOf(j) === null).length} not checked yet</span>}
@@ -512,7 +513,8 @@ function Openings({ feed, apps }: { feed: FeedJob[] | null; apps: Application[] 
           {scoutNew.length} new scout finds since you last looked ({scoutNew.filter((j) => j.isNJ).length} in NJ). These are the roles from your scout emails. Show them
         </button>
       )}
-      {sort === 'new' && <p className="mb-2 text-xs text-zinc-500">Grouped by the day each role was posted, newest day first. Press Rank by score on a day to put its highest rated roles on top. Roles with no posted date sit under the day they were found.</p>}
+      {sort === 'new' && <p className="mb-2 text-xs text-zinc-500">Grouped by the day each role was posted, newest day first. Each day is ranked by score, highest first. Press the button on a day to see it in posted order instead. Roles with no posted date sit under the day they were found.</p>}
+      {sort === 'score' && <p className="mb-2 text-xs text-zinc-500">Every role ranked by its rubric score, highest first. Roles not scored yet sit at the end.</p>}
       {sort === 'best' && <p className="mb-2 text-xs text-zinc-500">Apply from the top down. Fresh roles at big and NJ companies come first, and companies you applied to this month move down.</p>}
       <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
         {rows.map((r) => 'day' in r ? (
