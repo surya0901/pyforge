@@ -11,6 +11,7 @@ import { loadFeed, roleKey, RUBRIC_MIN, type RubricRole } from '../lib/feed';
 import { copyDescription, linkedInOf, loadLinkedIn, warmDescriptions, type OnLinkedIn } from '../lib/jobText';
 import { mismatch, tooSenior, pauseCompany, pausedCompanies, skipJob, skipPile, unskip, SKIP_LABEL, type SkipReason } from '../lib/skips';
 import { Button, Card, PageTitle } from './ui';
+import ReadyToApply from './ReadyToApply';
 
 const TRACKER = 'https://surya0901.github.io/swe-job-tracker/';
 const CLAUDE_COPY = 'https://claude.ai/artifact/DnJiMi5L8HtmkeLgZbsJ8o';
@@ -86,7 +87,7 @@ export function ApplicationFunnel({ compact = false }: { compact?: boolean }) {
 
 export default function JobPortal() {
   const data = usePortal();
-  const [tab, setTab] = useState<'apps' | 'openings' | 'skips' | 'strategy'>('apps');
+  const [tab, setTab] = useState<'apps' | 'ready' | 'openings' | 'skips' | 'strategy'>('apps');
   const [feed, setFeed] = useState<FeedJob[] | null>(null);
   const [hasMail, setHasMail] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -150,12 +151,13 @@ export default function JobPortal() {
       </div>
 
       <div className="mb-4 flex gap-1 border-b border-zinc-800">
-        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['openings', 'Openings'], ['skips', 'Skip pile'], ['strategy', 'Strategy']] as const).map(([k, label]) => (
+        {([['apps', `My applications (${Object.keys(data.apps).length})`], ['ready', 'Ready to apply'], ['openings', 'Openings'], ['skips', 'Skip pile'], ['strategy', 'Strategy']] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-violet-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
         ))}
       </div>
       <>
       {tab === 'apps' && <Applications apps={Object.values(data.apps)} />}
+      {tab === 'ready' && <ReadyToApply apps={Object.values(data.apps)} />}
       {tab === 'openings' && <Openings feed={feed} apps={Object.values(data.apps)} />}
 
       {tab === 'skips' && <SkipPile feed={feed} />}
